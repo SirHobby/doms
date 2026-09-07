@@ -1,0 +1,9 @@
+{
+  // The headless check harnesses. Separate from tsconfig.json because they are
+  // built by esbuild, not by tsc, and because they are allowed to touch the one
+  // Node global declared in tools/globals.d.ts. Unused locals are relaxed: a
+  // check file naturally builds fixtures it does not use in every section.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noUnusedLocals": false, "noUnusedParameters": false },
+  "include": ["src/**/*.ts", "tools/**/*.ts"]
+}

@@ -53,7 +53,10 @@ export class DurationPicker extends Component {
       text: this.options.label ?? "How long?",
     });
 
-    const group = root.createDiv({ cls: "doms-chips doms-duration-chips" });
+    // One row holding the presets and the free entry, so "or type it" reads as
+    // the last option rather than as a separate step.
+    const row = root.createDiv({ cls: "doms-duration-row" });
+    const group = row.createDiv({ cls: "doms-chips doms-duration-chips" });
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "Duration");
 
@@ -75,7 +78,7 @@ export class DurationPicker extends Component {
       this.chips.set(preset, chip);
     }
 
-    const custom = root.createEl("input", {
+    const custom = row.createEl("input", {
       cls: "doms-input doms-duration-custom",
       attr: {
         type: "number",

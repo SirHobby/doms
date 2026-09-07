@@ -2011,24 +2011,42 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 .doms-view .doms-duration {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .doms-view .doms-duration-label {
   color: var(--doms-muted);
   font-size: var(--font-ui-smaller);
-  font-weight: var(--font-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+}
+
+/* Chips and the free entry sit on one wrapping row: "or type it" belongs
+   beside the presets, not stranded on a line of its own. The input only drops
+   under them when there is genuinely no room. */
+.doms-view .doms-duration-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .doms-view .doms-duration-chips {
-  margin-bottom: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
 }
 
-/* Minutes, not a paragraph — no reason to claim the full row width. */
 .doms-view .doms-duration-custom {
-  max-width: 140px;
+  flex: 1 1 7em;
+  min-width: 7em;
+  /* Matches the chip beside it rather than the full-width text inputs. */
+  padding: 8px 12px;
+  min-height: 44px;
+  border: 1px solid var(--doms-border);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
 }
 
 /* =========================================================================
@@ -2339,20 +2357,28 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 
 .doms-view .doms-lift-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  /* Two up at 360px, all four on one line as soon as there is room — the same
+     ramp the metric cards at the top of the tab use, because these are the
+     same kind of readout. */
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 8px;
 }
 
+/* Deliberately identical to .doms-metric: a per-lift number is the same object
+   as a whole-vault number, one level down. */
 .doms-view .doms-lift-stat {
-  display: flex;
-  flex-direction: column;
+  padding: var(--doms-pad);
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
 }
 
 .doms-view .doms-lift-stat-value {
-  color: var(--doms-text);
-  font-size: var(--font-ui-medium);
-  font-weight: var(--font-semibold);
+  color: var(--doms-accent);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-bold);
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
 .doms-view .doms-lift-stat-label {
@@ -2360,15 +2386,15 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   font-size: var(--font-ui-smaller);
 }
 
-/* A gain reads as a quiet win; a drop is not a failure, so it stays the same
-   muted colour as the rest of the card rather than turning to a warning. */
+/* Reaching a goal is the one unambiguously good number here. Falling short of
+   a target you set yourself is the reason the target exists, so it stays in
+   the ordinary accent rather than turning into a warning. */
 .doms-view .doms-lift-change-up {
   color: var(--doms-success);
 }
 
-.doms-view .doms-lift-change-down,
 .doms-view .doms-lift-change-none {
-  color: var(--doms-muted);
+  color: var(--doms-accent);
 }
 
 /* ==========================================================================

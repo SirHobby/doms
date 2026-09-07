@@ -14,7 +14,10 @@ import {
 import {
   makeDayId, daySetTotal, dayTemplate, normalizeCustomDays,
 } from "../src/data/custom-days";
-import { parseIsoDate, weekKeyFor, formatIsoDate, addDays, BACKDATE_LIMIT_DAYS, earliestLoggableDate } from "../src/data/dates";
+import {
+  parseIsoDate, weekKeyFor, formatIsoDate, addDays, startOfWeek, startOfWeekKey,
+  BACKDATE_LIMIT_DAYS, earliestLoggableDate,
+} from "../src/data/dates";
 import type { SessionRecord } from "../src/data/types";
 
 const OPTS = { weekStart: 1 as const, templates: DEFAULT_TEMPLATES, plan: findPlan("three-day"), customSessions: 3 };
@@ -36,7 +39,7 @@ function s(iso: string, templateId: string): SessionRecord {
   return {
     file: { path: `DOMS/log/${iso}-${++n}.md` } as any,
     date, dateIso: iso,
-    weekKey: weekKeyFor(date, 1),
+    weekKey: weekKeyFor(date, 1), storedWeekKey: null,
     templateId, slot: "required",
     sets: { ...tpl.sets }, totalSets: total, activity: null, planId: null,
     lifts: {}, liftUnit: "lb", minutes: null,
@@ -48,7 +51,7 @@ function other(iso: string, activity: string): SessionRecord {
   return {
     file: { path: `DOMS/log/${iso}-o${++n}.md` } as any,
     date, dateIso: iso,
-    weekKey: weekKeyFor(date, 1),
+    weekKey: weekKeyFor(date, 1), storedWeekKey: null,
     templateId: "other", planId: null, slot: "other",
     sets: {}, totalSets: 0, activity,
     lifts: {}, liftUnit: "lb", minutes: null,
@@ -61,7 +64,7 @@ function cardio(iso: string, activity: string, minutes: number | null): SessionR
   return {
     file: { path: `DOMS/log/${iso}-c${++n}.md` } as any,
     date, dateIso: iso,
-    weekKey: weekKeyFor(date, 1),
+    weekKey: weekKeyFor(date, 1), storedWeekKey: null,
     templateId: "cardio", planId: null, slot: "required",
     sets: {}, totalSets: 0, activity,
     lifts: {}, liftUnit: "lb", minutes,
@@ -81,7 +84,7 @@ function pl(iso: string, templateId: string, lifts: Record<string, number[]> = {
   return {
     file: { path: `DOMS/log/${iso}-p${++n}.md` } as any,
     date, dateIso: iso,
-    weekKey: weekKeyFor(date, 1),
+    weekKey: weekKeyFor(date, 1), storedWeekKey: null,
     templateId, planId: "powerlifting", slot: "required",
     sets, totalSets: total, activity: null,
     lifts, liftUnit: "lb", minutes: null,
@@ -670,7 +673,6 @@ console.log("\n== picker grouping ==");
 
 // --- zero sets are not written -------------------------------------------
 import { parseSets, sumValues } from "../src/data/session-store";
-import { findTemplate } from "../src/data/templates";
 console.log("\n== zero-set entries are dropped ==");
 {
   const rehab = findTemplate("rehab", DEFAULT_TEMPLATES)!;
@@ -769,10 +771,11 @@ console.log("\n== custom routine ==");
     const date = parseIsoDate(iso)!;
     return {
       file: { path: `DOMS/log/${iso}-c${++n}.md` } as any,
-      date, dateIso: iso, weekKey: weekKeyFor(date, 1),
+      date, dateIso: iso, weekKey: weekKeyFor(date, 1), storedWeekKey: null,
       templateId: CUSTOM_TEMPLATE_ID, slot: "required",
       sets, totalSets: Object.values(sets).reduce((a, b) => a + b, 0),
       activity: null, planId: CUSTOM_PLAN_ID,
+      lifts: {}, liftUnit: "lb", minutes: null,
     };
   };
 
@@ -1050,7 +1053,10 @@ console.log("\n== the derived band matches what a completed day logs ==");
   check("chest target counts the bench", by.chest.target, 8);
   check("hamstrings comes from the deadlift day alone", by.hamstrings.target, 7);
   check("shoulders comes from day 2 alone", by.shoulders.target, 5);
-  check("a perfect week lands in the quads band", isWithinBand(by.quads, 8), true);
+  // The fold is what makes the target reachable: a completed squat day
+  // commits 8 quad sets, so a perfect week fills the bar exactly.
+  const squatDay = templateSetsWithLifts(findTemplate("pl-squat", DEFAULT_TEMPLATES)!);
+  check("a perfect week fills the quads bar", squatDay.quads, by.quads.target);
   // Only what the routine actually programs carries a weekly target. Padding
   // the lift days would have given glutes, calves, core and back a band that
   // nothing in the plan is built to hit.
@@ -1152,10 +1158,12 @@ console.log("\n== lift history ==");
 console.log("\n== the light day fills its slot, unlike a different workout ==");
 {
   const light = findTemplate("pl-light", DEFAULT_TEMPLATES)!;
-  check("kind", light.kind, "blank");
+  // A plain strength day that prescribes nothing, not a kind of its own: it
+  // opens as a blank sheet the way the custom workout does, so it reuses the
+  // same sheet and the same commit path.
+  check("kind", light.kind, "strength");
   check("nothing prescribed", Object.keys(light.sets).length, 0);
   check("carries its prompt", light.blankPrompt, "Remember, it's a light day.");
-  check("offers suggestions", light.activities!.length > 0, true);
   check("declares no lift", light.lifts, undefined);
 
   // Two light days in one week must fill both slots, not one plus a bonus.
@@ -1340,7 +1348,7 @@ console.log("\n== lift goals and per-lift stat card numbers ==");
   check("distance from PR to goal", short.toGoal, 65);
 
   const met = summarizeLift(sessions, "bench", "lb", 225);
-  check("goal reached reads as zero or less", met.toGoal <= 0, true);
+  check("goal reached reads as zero or less", (met.toGoal ?? 1) <= 0, true);
   check("exactly on the goal counts as reached", summarizeLift(sessions, "bench", "lb", 250).toGoal, 0);
 
   check("a nonsense goal is no goal", summarizeLift(sessions, "bench", "lb", 0).goal, null);

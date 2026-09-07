@@ -1,7 +1,7 @@
 import { Component } from "obsidian";
 import { formatShortDate } from "../../data/dates";
 import type { LiftSummary } from "../../data/lifts";
-import { formatWeight, type WeightUnit } from "../../settings/units";
+import { formatWeight } from "../../settings/units";
 import { LiftChart } from "./lift-chart";
 
 /**
@@ -61,8 +61,10 @@ export class LiftPanel extends Component {
 
     const stats = card.createDiv({ cls: "doms-lift-stats" });
 
-    // The PR leads: on a plan built around three lifts it is the number the
-    // whole routine is pointed at.
+    // Four numbers, in the order they get asked about: what can I lift, how
+    // far off the target am I, what do I actually work at, how much have I
+    // done. The PR leads — on a plan built around three lifts it is the
+    // number the whole routine is pointed at.
     this.stat(
       stats,
       formatWeight(summary.best, summary.unit),
@@ -74,21 +76,10 @@ export class LiftPanel extends Component {
 
     this.stat(
       stats,
-      formatWeight(summary.latest, summary.unit),
-      summary.latestDate
-        ? `Latest top set · ${formatShortDate(summary.latestDate)}`
-        : "Latest top set",
-    );
-
-    const change = describeChange(summary.change, summary.unit);
-    this.stat(stats, change.text, "Change since last", change.cls);
-
-    this.stat(
-      stats,
       formatWeight(summary.averageWeight, summary.unit),
       "Average per set",
     );
-    this.stat(stats, String(summary.totalSets), "Total sets logged");
+    this.stat(stats, String(summary.totalSets), "Total sets");
   }
 
   private stat(
@@ -138,23 +129,3 @@ function describeGoal(summary: LiftSummary): {
   };
 }
 
-/**
- * A drop is normal training, not a failure — deloads happen. The colour and
- * copy stay neutral for a decrease; only an improvement gets the positive
- * treatment. True minus sign, not a hyphen, to match the plus sign it sits
- * across from.
- */
-function describeChange(
-  change: number | null,
-  unit: WeightUnit,
-): { text: string; cls: string } {
-  if (change === null) return { text: "—", cls: "doms-lift-change-none" };
-  if (change === 0) return { text: "No change", cls: "doms-lift-change-none" };
-  if (change > 0) {
-    return { text: `+${formatWeight(change, unit)}`, cls: "doms-lift-change-up" };
-  }
-  return {
-    text: `−${formatWeight(Math.abs(change), unit)}`,
-    cls: "doms-lift-change-down",
-  };
-}

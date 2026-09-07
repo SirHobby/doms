@@ -74,14 +74,13 @@ console.log("== the whole panel renders, not just the first lift ==");
   check("stats row per lift", host.findAll("doms-lift-stats").length, 3);
   check("points drawn", host.findAll("doms-lift-point").length, 36);
 
-  // Six readouts per lift: PR, goal distance, latest, change, average, sets.
-  check("stat cards per lift", host.findAll("doms-lift-stat").length, 18);
+  // Four readouts per lift: PR, goal distance, average per set, total sets.
+  check("stat cards per lift", host.findAll("doms-lift-stat").length, 12);
   const labels = cards[0].findAll("doms-lift-stat-label").map((e) => e.textContent);
   check("PR leads", labels[0].startsWith("PR"), true);
   check("goal is second", labels[1], "No goal set");
-  // The latest and PR labels carry their dates, so compare on the stem.
-  check("the rest", labels.slice(2).map((l) => l.split(" · ")[0]),
-    ["Latest top set", "Change since last", "Average per set", "Total sets logged"]);
+  check("the rest", labels.slice(2), ["Average per set", "Total sets"]);
+  check("exactly four, nothing invented", labels.length, 4);
 }
 
 console.log("\n== goals turn the PR into a distance ==");
@@ -98,8 +97,8 @@ console.log("\n== goals turn the PR into a distance ==");
   check("PR", values[0], "275 lb");
   check("distance to goal", values[1], "40 lb");
   check("labelled with the goal", squat.findAll("doms-lift-stat-label")[1].textContent, "To goal · 315 lb");
-  check("average per set", values[4], "211.7 lb");
-  check("total sets", values[5], "3");
+  check("average per set", values[2], "211.7 lb");
+  check("total sets", values[3], "3");
 
   // A goal already beaten reads as reached, in the positive colour.
   const beaten = root();

@@ -261,7 +261,7 @@ async function main() {
   {
     const { store } = makeStore();
     await store.commit({
-      templateId: "pl-light", sets: { core: 3 }, kind: "blank",
+      templateId: "pl-light", sets: { core: 3 }, kind: "strength",
       activity: "Mobility", minutes: 25, date: iso("2026-09-09"),
     });
     const [light] = store.listSessions();
@@ -414,7 +414,7 @@ async function main() {
       activity: "Zone 2 cycling", minutes: 60, date: iso("2026-09-06"),
     });
 
-    const options = { weekStart: 1 as const, templates: DEFAULT_TEMPLATES, plan: findPlan("powerlifting") };
+    const options = { weekStart: 1 as const, templates: DEFAULT_TEMPLATES, plan: findPlan("powerlifting"), customSessions: 3 };
     const week = deriveWeekState(store.listSessions(), iso("2026-09-06"), options);
 
     check("six of the seven slots filled", week.requiredDone, 6);
