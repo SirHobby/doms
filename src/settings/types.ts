@@ -1,9 +1,15 @@
 import { Platform } from "obsidian";
 import { DEFAULT_WEEK_START, isWeekDay, isWeekKey, WeekDay } from "../data/dates";
 import { DEFAULT_ROOT_FOLDER, normalizeRoot } from "../data/paths";
+import { normalizeCustomDays, type CustomDay } from "../data/custom-days";
+import {
+  clampCustomSessions,
+  DEFAULT_CUSTOM_SESSIONS,
+  DEFAULT_PLAN_ID,
+  PLANS,
+} from "../data/plans";
 import { MAIN_LIFT_IDS } from "../data/templates";
 import type { LiftGoals } from "../data/lifts";
-import { DEFAULT_PLAN_ID, PLANS } from "../data/plans";
 import {
   DEFAULT_WEIGHT_UNIT,
   isWeightUnit,
@@ -73,9 +79,20 @@ export interface DomsSettings {
   planId: string;
   weekStart: WeekDay;
   /**
-   * A routine change that has been agreed but has not taken effect yet, so a
-   * week already in progress finishes under the routine it was started on.
-   * Both are null when no switch is scheduled.
+   * The weekly bar on the custom routine, which prescribes no sessions of its
+   * own. Ignored by every other plan, but kept when you switch away and back
+   * rather than reset, because it is a preference, not plan state.
+   */
+  customSessions: number;
+  /**
+   * Days built on the custom routine. Offered as one tap workouts there, and
+   * kept when you switch away so switching back does not lose them.
+   */
+  customDays: CustomDay[];
+  /**
+   * A routine change agreed but not yet in effect, so a week already in
+   * progress finishes under the routine it was started on. Both null when no
+   * switch is scheduled.
    */
   pendingPlanId: string | null;
   /** Week key the pending plan takes over from, e.g. "2026-W37". */
@@ -84,9 +101,8 @@ export interface DomsSettings {
   /** Lifts */
   weightUnit: WeightUnit;
   /**
-   * Target bar weight per main lift, in whatever unit was current when it was
-   * set. Absent or zero means no goal, which is the default: a goal is an
-   * invitation, not something the app should invent on the user's behalf.
+   * Target bar weight per main lift. Absent means no goal, which is the
+   * default: a goal is an invitation, not something the app should invent.
    */
   liftGoals: LiftGoals;
 
@@ -104,6 +120,8 @@ export const DEFAULT_SETTINGS: DomsSettings = {
   titleSize: "auto",
   planId: DEFAULT_PLAN_ID,
   weekStart: DEFAULT_WEEK_START,
+  customSessions: DEFAULT_CUSTOM_SESSIONS,
+  customDays: [],
   pendingPlanId: null,
   pendingPlanFrom: null,
   weightUnit: DEFAULT_WEIGHT_UNIT,
@@ -151,9 +169,10 @@ export function normalizeSettings(raw: unknown): DomsSettings {
     weekStart: isWeekDay(data.weekStart)
       ? data.weekStart
       : DEFAULT_SETTINGS.weekStart,
-    // A pending switch is only meaningful as a pair, and only to a plan that
-    // still exists — a half-written value must not strand the user on a
-    // routine they cannot see.
+    customSessions: clampCustomSessions(data.customSessions),
+    customDays: normalizeCustomDays(data.customDays),
+    // Only meaningful as a pair, and only to a plan that still exists — a
+    // half-written value must not strand the user on a routine they cannot see.
     pendingPlanId:
       typeof data.pendingPlanId === "string" &&
       PLANS.some((p) => p.id === data.pendingPlanId) &&

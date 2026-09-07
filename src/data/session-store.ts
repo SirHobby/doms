@@ -8,9 +8,10 @@ import {
   weekKeyFor,
   WeekDay,
 } from "./dates";
-import { isWeightUnit, type WeightUnit } from "../settings/units";
+import { migrateSets, type MuscleGroup } from "./muscles";
 import { contentFolder, ideasFolder, logFolder, rehabFolder, sessionPath } from "./paths";
-import { findMainLift, isMainLiftId, type MuscleGroup } from "./templates";
+import { isWeightUnit, type WeightUnit } from "../settings/units";
+import { findMainLift, isMainLiftId } from "./templates";
 import type { CommitInput, LiftSets, SessionRecord, SlotKind } from "./types";
 import { markdownFilesIn } from "./vault-files";
 
@@ -19,9 +20,9 @@ type Frontmatter = Record<string, unknown>;
 
 export interface StoreConfig {
   root: string;
-  weekStart: WeekDay;
   /** Stamped onto notes that record main lift weights. */
   weightUnit: WeightUnit;
+  weekStart: WeekDay;
 }
 
 /**
@@ -97,21 +98,26 @@ export class SessionStore {
 
     // Deliberately permissive: a cardio or light day legitimately has no sets,
     // and `sets:` with nothing after it is YAML null. Rejecting the note over
-    // that would silently drop a session the user definitely logged — the
-    // session happened whether or not its set list is readable.
-    const sets = parseSets(fm.sets) ?? {};
+    // that would silently drop a session the user definitely logged.
+    const parsed = parseSets(fm.sets) ?? {};
+
+    // Sessions logged before `back` was split in two still say `back`.
+    // Translating on read rather than rewriting notes means nothing on disk is
+    // touched, the split applies the moment the plugin updates, and all time
+    // back volume comes out to exactly the same number it did before.
+    const sets = migrateSets(parsed);
 
     const slot: SlotKind =
       fm.slot === "bonus" ? "bonus" : fm.slot === "other" ? "other" : "required";
     const activity = typeof fm.activity === "string" ? fm.activity : null;
-    const planId = typeof fm.plan === "string" && fm.plan.trim() ? fm.plan.trim() : null;
     const lifts = parseLifts(fm.lifts);
-    // Notes written before 0.3 carry neither field. Absent is not zero: a
+    // Notes written before 0.4 carry neither field. Absent is not zero: a
     // session with no duration recorded is scored on its sets alone.
     const liftUnit = isWeightUnit(fm.lift_unit)
       ? fm.lift_unit
       : this.config().weightUnit;
     const minutes = parseMinutes(fm.minutes);
+    const planId = typeof fm.plan === "string" && fm.plan.trim() ? fm.plan.trim() : null;
 
     // week is denormalized on disk, but a hand-edited or stale value would
     // silently misfile a session, so it is recomputed from the date.
@@ -149,9 +155,9 @@ export class SessionStore {
     // rather than tracked twice. `lifts` stays alongside as the detail: the
     // volume readout only ever reads `sets`, so nothing is double counted.
     const sets = foldLiftsIntoSets(parseSets(input.sets) ?? {}, lifts);
-    const total = sumValues(sets);
     const minutes = parseMinutes(input.minutes);
     const weightUnit = this.config().weightUnit;
+    const total = sumValues(sets);
     const weekKey = weekKeyFor(date, this.config().weekStart);
 
     const path = await this.freePath(dateIso);
@@ -349,8 +355,6 @@ function parseLifts(raw: unknown): LiftSets {
     for (const entry of value) {
       const weight = typeof entry === "number" ? entry : Number(entry);
       if (!Number.isFinite(weight) || weight <= 0) continue;
-      // Two decimals is past any plate that exists; it just stops floating
-      // point noise from reaching the note.
       weights.push(Math.round(weight * 100) / 100);
     }
     if (weights.length > 0) out[key] = weights;

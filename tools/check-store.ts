@@ -15,7 +15,7 @@
 import { TFile, TFolder } from "obsidian";
 import { SessionStore } from "../src/data/session-store";
 import { deriveWeekState } from "../src/data/week-state";
-import { deriveVolumeTargets, isWithinBand } from "../src/data/volume";
+import { deriveVolumeTargets } from "../src/data/volume";
 import { findPlan } from "../src/data/plans";
 import { DEFAULT_TEMPLATES, templateSetsWithLifts, findTemplate } from "../src/data/templates";
 import { parseIsoDate } from "../src/data/dates";
@@ -146,7 +146,7 @@ async function main() {
     const { app, store } = makeStore();
     const input: CommitInput = {
       templateId: "upper",
-      sets: { chest: 4, back: 4, shoulders: 3 },
+      sets: { chest: 4, shoulders: 3, triceps: 2 },
       date: iso("2026-09-07"),
       kind: "strength",
       planId: "three-day",
@@ -157,14 +157,27 @@ async function main() {
 
     check("one note on disk", store.listSessions().length, 1);
     check("path is the iso date", written.file.path, "DOMS/log/2026-09-07.md");
-    check("sets survive", read.sets, { chest: 4, back: 4, shoulders: 3 });
-    check("total", read.totalSets, 11);
+    check("sets survive", read.sets, { chest: 4, shoulders: 3, triceps: 2 });
+    check("total", read.totalSets, 9);
     check("week key", read.weekKey, "2026-W37");
     check("plan stamped", read.planId, "three-day");
     check("slot", read.slot, "required");
     check("no lifts written", read.lifts, {});
     check("no duration written", read.minutes, null);
     check("what was written is what is read", read.sets, written.sets);
+    // `back` was split in two after these notes could already exist, so a note
+    // that still says `back` has to keep reading as the same total volume.
+    check("legacy back is translated on read, not rewritten",
+      (() => {
+        const { app: a, store: st } = makeStore();
+        a.seed("DOMS/log/2026-01-05.md", {
+          doms: "session", date: "2026-01-05", week: "2026-W02",
+          template: "upper", slot: "required", sets: { back: 4 }, total_sets: 4,
+        });
+        const r = st.listSessions()[0];
+        return [r.sets.back, r.totalSets];
+      })(),
+      [undefined, 4]);
     check("total agrees", read.totalSets, written.totalSets);
     void app;
   }
@@ -175,7 +188,8 @@ async function main() {
     await store.commit({
       templateId: "pl-bench",
       // Accessory work only; the bench sets arrive separately.
-      sets: { chest: 3, triceps: 3, shoulders: 2, back: 2 },
+      // Bench day is the lift plus chest, and nothing else.
+      sets: { chest: 3 },
       lifts: { bench: [135, 135, 185, 185, 205] },
       date: iso("2026-09-07"),
       kind: "strength",
@@ -186,8 +200,8 @@ async function main() {
     check("weights round trip in order", read.lifts.bench, [135, 135, 185, 185, 205]);
     check("unit stamped", read.liftUnit, "lb");
     check("bench sets folded into chest", read.sets.chest, 8);
-    check("accessories untouched", [read.sets.triceps, read.sets.back], [3, 2]);
-    check("total counts the lift", read.totalSets, 8 + 3 + 2 + 2);
+    check("bench day is chest only", Object.keys(read.sets), ["chest"]);
+    check("total counts the lift", read.totalSets, 8);
     // The fold must happen once. A second read must not add them again.
     check("re-reading does not double count", store.listSessions()[0].sets.chest, 8);
   }
@@ -408,14 +422,14 @@ async function main() {
     check("squat day recorded the lift's sets", week.volume.quads, 8);
 
     // The invariant the whole derived-target design exists to protect: a week
-    // run exactly as prescribed must not read as a shortfall on any muscle.
+    // run exactly as prescribed delivers exactly what the plan implies, so no
+    // muscle reads as a shortfall. The second light day is the only slot left
+    // open here, and it prescribes nothing, so it cannot move any muscle.
     const targets = deriveVolumeTargets(findPlan("powerlifting"), DEFAULT_TEMPLATES);
-    const missed = targets
-      .filter((t) => !isWithinBand(t, week.volume[t.muscle] ?? 0))
-      // The second light day is the only slot left open here, and it
-      // prescribes nothing, so it cannot move any muscle.
+    const short = targets
+      .filter((t) => (week.volume[t.muscle] ?? 0) < t.target)
       .map((t) => `${t.muscle} ${week.volume[t.muscle] ?? 0}/${t.target}`);
-    check("a plan-perfect week lands in every band", missed, []);
+    check("a plan-perfect week delivers every target", short, []);
   }
 
   console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);

@@ -13,12 +13,15 @@ export interface SheetHeaderOptions {
   title: string;
   app: App;
   weekStart: WeekDay;
+  /** The day the sheet opens on. Today, unless the flow already picked one. */
+  date?: CivilDate;
   onBack: () => void;
   /**
-   * Fires when the user backdates. A lift card's "last workout" line is
-   * relative to the sheet's date, so it goes stale without this.
+   * Fires after the user picks a different day. Drafts are keyed by workout and
+   * date, so a change here has to move the draft rather than orphan it under the
+   * old key.
    */
-  onDateChange?: (date: CivilDate) => void;
+  onDateChange?: (date: CivilDate, previous: CivilDate) => void;
 }
 
 /**
@@ -30,7 +33,7 @@ export interface SheetHeaderOptions {
  * common enough that the answer has to be visible without a tap.
  */
 export class SheetHeader extends Component {
-  private date: CivilDate = today();
+  private date: CivilDate;
   private dateEl: HTMLButtonElement | null = null;
 
   constructor(
@@ -38,6 +41,7 @@ export class SheetHeader extends Component {
     private readonly options: SheetHeaderOptions,
   ) {
     super();
+    this.date = options.date ?? today();
   }
 
   /** The day the sheet will log for. Today unless the user has said otherwise. */
@@ -72,9 +76,12 @@ export class SheetHeader extends Component {
       selected: this.date,
       weekStart: this.options.weekStart,
       onPick: (picked) => {
+        const previous = this.date;
         this.date = picked;
         this.paint();
-        this.options.onDateChange?.(picked);
+        if (!isSameDate(picked, previous)) {
+          this.options.onDateChange?.(picked, previous);
+        }
       },
     }).open();
   }

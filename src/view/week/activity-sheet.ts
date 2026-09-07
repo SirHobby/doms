@@ -1,11 +1,15 @@
 import { Component, type App } from "obsidian";
-import { today, type CivilDate, type WeekDay } from "../../data/dates";
+import { formatIsoDate, today, type CivilDate, type WeekDay } from "../../data/dates";
+import type { SessionDraft } from "../../data/drafts";
+import { draftDate, keyOf, newDraft } from "../../data/drafts";
 import { DurationPicker } from "./duration-picker";
 import { SheetHeader } from "./sheet-header";
 
 export interface ActivitySheetOptions {
   /** Heading, e.g. "Cardio" or "A different workout". */
   title: string;
+  /** The template being logged, so a draft can be keyed to it. */
+  templateId: string;
   /** Fast-path suggestions. Free text is always allowed. */
   activities: readonly string[];
   /** Text on the commit button. */
@@ -13,12 +17,17 @@ export interface ActivitySheetOptions {
   /** For the date picker the header opens. */
   app: App;
   weekStart: WeekDay;
+  /** Seeds the header when the flow already chose a day. */
+  date?: CivilDate;
+  /** An in-progress entry to pick back up, if there is one. */
+  draft?: SessionDraft | null;
+  onBack: () => void;
+  onDraft?: (draft: SessionDraft, previousKey: string) => void;
   /**
    * Offer a duration control. A session with no sets is otherwise scored as the
    * lightest possible day whether it was ten minutes or four hours.
    */
   duration?: boolean;
-  onBack: () => void;
   onCommit: (
     activity: string,
     note: string,
@@ -40,15 +49,28 @@ export class ActivitySheet extends Component {
   private noteEl: HTMLTextAreaElement | null = null;
   private commitEl: HTMLButtonElement | null = null;
   private header: SheetHeader | null = null;
-  private duration: DurationPicker | null = null;
   private chips = new Map<string, HTMLButtonElement>();
   private committing = false;
+  private draft: SessionDraft;
+  private durationEl: DurationPicker | null = null;
 
   constructor(
     private readonly parent: HTMLElement,
     private readonly options: ActivitySheetOptions,
   ) {
     super();
+
+    const draft = options.draft;
+    this.draft = draft
+      ? { ...draft, sets: { ...draft.sets } }
+      : newDraft(options.templateId, options.date ?? today());
+
+    // A restored activity comes back as a chip if it was one, or as typed text
+    // if it was not. The sheet cannot tell the difference after the fact, so it
+    // matches against the offered list.
+    if (options.activities.includes(this.draft.activity)) {
+      this.selected = this.draft.activity;
+    }
   }
 
   onload(): void {
@@ -69,9 +91,26 @@ export class ActivitySheet extends Component {
       title: this.options.title,
       app: this.options.app,
       weekStart: this.options.weekStart,
+      date: draftDate(this.draft),
       onBack: () => this.options.onBack(),
+      onDateChange: (date) => {
+        const previousKey = keyOf(this.draft);
+        this.draft.dateIso = formatIsoDate(date);
+        this.emitDraft(previousKey);
+      },
     });
     this.addChild(this.header);
+  }
+
+  private emitDraft(previousKey: string): void {
+    this.draft.activity = this.value();
+    this.draft.note = this.noteEl?.value ?? "";
+    this.draft.updatedAt = Date.now();
+    this.options.onDraft?.({ ...this.draft }, previousKey);
+  }
+
+  private onChanged(): void {
+    this.emitDraft(keyOf(this.draft));
   }
 
   private renderChips(root: HTMLElement): void {
@@ -91,6 +130,7 @@ export class ActivitySheet extends Component {
         this.selected = this.selected === activity ? "" : activity;
         if (this.customEl) this.customEl.value = "";
         this.paint();
+        this.onChanged();
       });
 
       this.chips.set(activity, chip);
@@ -108,25 +148,27 @@ export class ActivitySheet extends Component {
     });
     this.customEl = field;
 
+    // Free text, restored: only if it was not one of the offered chips.
+    if (this.draft.activity && !this.selected) field.value = this.draft.activity;
+
     this.registerDomEvent(field, "input", () => {
       // Typing wins over a chip; they are two ways to fill one value.
       if (field.value.trim()) this.selected = "";
       this.paint();
+      this.onChanged();
     });
   }
 
   private renderDuration(root: HTMLElement): void {
-    // Optional everywhere: skip the control entirely rather than mount one
-    // that always reads null, so a plain workout looks exactly as it did
-    // before this existed.
+    // Optional everywhere: skip the control entirely rather than mount one that
+    // always reads null, so a plain workout looks exactly as it did before.
     if (!this.options.duration) return;
-
-    this.duration = new DurationPicker(root, {});
-    this.addChild(this.duration);
+    this.durationEl = new DurationPicker(root, {});
+    this.addChild(this.durationEl);
   }
 
   private renderNote(root: HTMLElement): void {
-    this.noteEl = root.createEl("textarea", {
+    const field = root.createEl("textarea", {
       cls: "doms-sheet-textarea",
       attr: {
         rows: "3",
@@ -134,6 +176,9 @@ export class ActivitySheet extends Component {
         "aria-label": "Note about today",
       },
     });
+    field.value = this.draft.note;
+    this.noteEl = field;
+    this.registerDomEvent(field, "input", () => this.onChanged());
   }
 
   private renderActions(root: HTMLElement): void {
@@ -159,7 +204,7 @@ export class ActivitySheet extends Component {
           activity,
           this.noteEl?.value.trim() ?? "",
           this.header?.value ?? today(),
-          this.duration?.value ?? null,
+          this.durationEl?.value ?? null,
         );
       } finally {
         this.committing = false;

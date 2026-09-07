@@ -1,12 +1,26 @@
-import { deriveWeekState, computeStreaks } from "../src/data/week-state";
-import { DEFAULT_TEMPLATES, MAIN_LIFTS, REHAB_AREAS, findTemplate, templateSetsWithLifts, templateTotal } from "../src/data/templates";
-import { PLANS, findPlan, bonusTemplatesFor, slotCount } from "../src/data/plans";
-import { parseIsoDate, weekKeyFor, formatIsoDate, addDays } from "../src/data/dates";
+import { deriveWeekState, computeStreaks, sessionLabel } from "../src/data/week-state";
+import { DEFAULT_TEMPLATES, REHAB_AREAS, CUSTOM_TEMPLATE_ID, findTemplate, MAIN_LIFTS, templateSetsWithLifts, templateTotal } from "../src/data/templates";
+import {
+  LATS_LOWER_BACK, MUSCLE_GROUPS, UPPER_BACK, describeSets, findMuscle, isTracked,
+  migrateSets, muscleSections, splitLegacyBack, trackedMuscles,
+} from "../src/data/muscles";
+import {
+  PLANS, findPlan, bonusTemplatesFor, slotCount, loggableTemplates,
+  CUSTOM_PLAN_ID, clampCustomSessions, isCustomPlan,
+} from "../src/data/plans";
+import {
+  normalizeDrafts, sweepDrafts, isWorthKeeping, newDraft, keyOf, draftTotal,
+} from "../src/data/drafts";
+import {
+  makeDayId, daySetTotal, dayTemplate, normalizeCustomDays,
+} from "../src/data/custom-days";
+import { parseIsoDate, weekKeyFor, formatIsoDate, addDays, BACKDATE_LIMIT_DAYS, earliestLoggableDate } from "../src/data/dates";
 import type { SessionRecord } from "../src/data/types";
 
-const OPTS = { weekStart: 1 as const, templates: DEFAULT_TEMPLATES, plan: findPlan("three-day") };
+const OPTS = { weekStart: 1 as const, templates: DEFAULT_TEMPLATES, plan: findPlan("three-day"), customSessions: 3 };
 const PPL = { ...OPTS, plan: findPlan("ppl") };
 const UL = { ...OPTS, plan: findPlan("upper-lower") };
+const CUSTOM = { ...OPTS, plan: findPlan(CUSTOM_PLAN_ID) };
 let fails = 0;
 function check(label: string, got: unknown, want: unknown) {
   const ok = JSON.stringify(got) === JSON.stringify(want);
@@ -41,7 +55,7 @@ function other(iso: string, activity: string): SessionRecord {
   };
 }
 
-/** A cardio session with a duration, which is what 0.3 added. */
+/** A cardio session with a duration. */
 function cardio(iso: string, activity: string, minutes: number | null): SessionRecord {
   const date = parseIsoDate(iso)!;
   return {
@@ -54,7 +68,7 @@ function cardio(iso: string, activity: string, minutes: number | null): SessionR
   };
 }
 
-/** A powerlifting session: accessory sets plus one main lift's weights. */
+/** A powerlifting session: paired body part plus one main lift's weights. */
 function pl(iso: string, templateId: string, lifts: Record<string, number[]> = {}): SessionRecord {
   const date = parseIsoDate(iso)!;
   const tpl = DEFAULT_TEMPLATES.find((t) => t.id === templateId)!;
@@ -74,8 +88,72 @@ function pl(iso: string, templateId: string, lifts: Record<string, number[]> = {
   };
 }
 
+// --- canonical body part list ---------------------------------------------
+console.log("== canonical muscle group list ==");
+{
+  const ids = MUSCLE_GROUPS.map((m) => m.id);
+  check("no duplicate ids", ids.length, new Set(ids).size);
+  check("tracked count", trackedMuscles().length, 11);
+  check("forearms present", findMuscle("forearms")?.tracked, true);
+  check("back is gone", findMuscle("back"), null);
+  check("both back groups tracked", [
+    findMuscle(UPPER_BACK)?.tracked,
+    findMuscle(LATS_LOWER_BACK)?.tracked,
+  ], [true, true]);
+  check("core is untracked", findMuscle("core")?.tracked, false);
+  check("rehab work is untracked", findMuscle("rotator cuff")?.tracked, false);
+  check("unknown ids are untracked", isTracked("nonsense"), false);
+
+  // Every set count any template declares has to name a real body part, or the
+  // sheet would render a row nothing else in the app knows about.
+  const unknown: string[] = [];
+  for (const t of DEFAULT_TEMPLATES) {
+    for (const m of Object.keys(t.sets)) if (!findMuscle(m)) unknown.push(`${t.id}/${m}`);
+  }
+  check("every template key is on the list", unknown, []);
+
+  // The picker offers everything, minus what is already on the sheet.
+  const sections = muscleSections(new Set(["chest", "quads"]));
+  const offered = sections.flatMap((g) => g.muscles.map((m) => m.id));
+  check("picker excludes what is present", offered.includes("chest"), false);
+  check("picker offers the rest", offered.length, MUSCLE_GROUPS.length - 2);
+  check("picker leads with push", sections[0].section, "push");
+  check("picker ends with rehab", sections[sections.length - 1].section, "rehab");
+}
+
+console.log("\n== legacy `back` migration ==");
+{
+  check("even split", splitLegacyBack(10), { [UPPER_BACK]: 5, [LATS_LOWER_BACK]: 5 });
+  // Odd set goes to upper back.
+  check("odd split", splitLegacyBack(7), { [UPPER_BACK]: 4, [LATS_LOWER_BACK]: 3 });
+  check("one set", splitLegacyBack(1), { [UPPER_BACK]: 1, [LATS_LOWER_BACK]: 0 });
+
+  // The guarantee that matters: historical totals must not move.
+  for (const n of [1, 2, 3, 6, 7, 10, 13]) {
+    const split = splitLegacyBack(n);
+    check(`  total preserved for ${n}`, split[UPPER_BACK] + split[LATS_LOWER_BACK], n);
+  }
+
+  const migrated = migrateSets({ chest: 4, back: 7, biceps: 2 });
+  check("back key removed", migrated.back, undefined);
+  check("other groups untouched", [migrated.chest, migrated.biceps], [4, 2]);
+  check("split applied", [migrated[UPPER_BACK], migrated[LATS_LOWER_BACK]], [4, 3]);
+  check(
+    "session total preserved",
+    Object.values(migrated).reduce((a, b) => a + b, 0),
+    13,
+  );
+
+  // A note already using the new keys is left exactly as it is.
+  const already = { [UPPER_BACK]: 3, [LATS_LOWER_BACK]: 3 };
+  check("no legacy key is a no-op", migrateSets(already), already);
+  // And one carrying both ends up with the sum rather than losing either.
+  const both = migrateSets({ back: 4, [UPPER_BACK]: 1 });
+  check("mixed keys add up", [both[UPPER_BACK], both[LATS_LOWER_BACK]], [3, 2]);
+}
+
 // --- week state -----------------------------------------------------------
-console.log("== week state, mid week, 1 of 3 done ==");
+console.log("\n== week state, mid week, 1 of 3 done ==");
 {
   const sessions = [s("2026-07-27", "upper")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-29")!, OPTS);
@@ -114,8 +192,9 @@ console.log("\n== full week + a bonus session ==");
   check("bonus count", w.bonusSessions.length, 1);
   check("daysLeft on last day", w.daysLeft, 1);
   // spec §3: three required sessions deliver chest 7, back 7, quads 8 ...
-  check("chest (3 required + push 5)", w.volume.chest, 12);
-  check("back", w.volume.back, 7);
+  check("chest (3 required + push 6)", w.volume.chest, 13);
+  // Back is two groups now. The sum is what has to stay put.
+  check("back total", w.volume["upper back"] + w.volume["lats and lower back"], 7);
   check("quads", w.volume.quads, 8);
 }
 
@@ -123,8 +202,13 @@ console.log("\n== spec §3 derived volume from a perfect required week ==");
 {
   const sessions = [s("2026-07-27","upper"), s("2026-07-29","lower"), s("2026-07-31","full")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-31")!, OPTS);
-  const want = { chest:7, back:7, shoulders:5, quads:8, hamstrings:6, glutes:6, calves:3, core:3, biceps:2, triceps:2 };
+  const want = {
+    chest:7, "upper back":4, "lats and lower back":3, shoulders:5,
+    quads:8, hamstrings:6, glutes:6, calves:3, core:3, biceps:2, triceps:2,
+  };
   for (const [m, v] of Object.entries(want)) check(`  ${m}`, w.volume[m], v);
+  // The split must not change what a perfect week delivers in total.
+  check("  week total unchanged", w.totalSets, 49);
 }
 
 // --- streaks --------------------------------------------------------------
@@ -194,23 +278,32 @@ function week(mondayIso: string) {
 // Run with: npm run check
 
 // --- volume bands ---------------------------------------------------------
-import { deriveVolumeTargets, isWithinBand } from "../src/data/volume";
-console.log("\n== derived volume bands (spec §3 + absolute floor) ==");
+import { deriveVolumeTargets, trackedTargets } from "../src/data/volume";
+console.log("\n== derived volume targets (spec §3) ==");
 {
   const targets = deriveVolumeTargets(findPlan("three-day"), DEFAULT_TEMPLATES);
   const by = Object.fromEntries(targets.map((t) => [t.muscle, t]));
   check("quads target", by.quads.target, 8);
-  check("quads band", [by.quads.min, by.quads.max], [6.8, 9.2]);
-  // the case a pure percentage breaks on
   check("biceps target", by.biceps.target, 2);
-  check("biceps band widened by floor", [by.biceps.min, by.biceps.max], [1, 3]);
-  check("biceps 2 in band", isWithinBand(by.biceps, 2), true);
-  check("biceps 3 in band", isWithinBand(by.biceps, 3), true);
-  check("biceps 1 in band", isWithinBand(by.biceps, 1), true);
-  check("biceps 4 out of band", isWithinBand(by.biceps, 4), false);
-  check("quads 8 in band", isWithinBand(by.quads, 8), true);
-  check("quads 12 out of band", isWithinBand(by.quads, 12), false);
-  check("sorted by target desc", targets[0].muscle, "quads");
+  check("back split targets", [by[UPPER_BACK].target, by[LATS_LOWER_BACK].target], [4, 3]);
+  check("canonical order, push first", targets[0].muscle, "chest");
+
+  // Untracked groups are still derived; they just carry no goal downstream.
+  check("core is derived", by.core.target, 3);
+  check("core is not a tracked target", trackedTargets(findPlan("three-day"), DEFAULT_TEMPLATES).some((t) => t.muscle === "core"), false);
+
+  // PPL is the plan the targets were sized for.
+  const ppl = trackedTargets(findPlan("ppl"), DEFAULT_TEMPLATES);
+  check("ppl covers 11 tracked groups", ppl.length, 11);
+  check("ppl every group on 12", ppl.every((t) => t.target === 12), true);
+
+  // A zero-set offer on the rehab sheet is not an ask.
+  const rehabOnly = deriveVolumeTargets(
+    { id: "x", name: "x", description: "", slots: ["rehab"] },
+    DEFAULT_TEMPLATES,
+  );
+  check("zero-set offers excluded", rehabOnly.some((t) => t.muscle === "feet"), false);
+  check("non-zero rehab areas included", rehabOnly.find((t) => t.muscle === "rotator cuff")?.target, 3);
 }
 
 
@@ -220,56 +313,56 @@ console.log("\n== suggested next slot and full body nudge ==");
 {
   // Monday, nothing done: plain next up, no nudge
   const w = deriveWeekState([], parseIsoDate("2026-07-27")!, OPTS);
-  check("no nudge early in week", shouldNudgeCatchUp(w, OPTS.plan), false);
-  check("suggests first open slot", suggestNext(w, OPTS.plan)!.slot.templateId, "upper");
-  check("nudge copy absent", suggestNext(w, OPTS.plan)!.nudge, null);
+  check("no nudge early in week", shouldNudgeCatchUp(w), false);
+  check("suggests first open slot", suggestNext(w)!.slot.templateId, "upper");
+  check("nudge copy absent", suggestNext(w)!.nudge, null);
 }
 {
   // Thursday (4 left), 0 done -> more than half over, under two slots
   const w = deriveWeekState([], parseIsoDate("2026-07-30")!, OPTS);
   check("daysLeft Thu", w.daysLeft, 4);
-  check("no nudge with 4 left", shouldNudgeCatchUp(w, OPTS.plan), false);
+  check("no nudge with 4 left", shouldNudgeCatchUp(w), false);
 }
 {
   // Friday (3 left), 0 done -> nudge full body
   const w = deriveWeekState([], parseIsoDate("2026-07-31")!, OPTS);
   check("daysLeft Fri", w.daysLeft, 3);
-  check("nudges full body", shouldNudgeCatchUp(w, OPTS.plan), true);
-  check("suggests full", suggestNext(w, OPTS.plan)!.slot.templateId, "full");
-  check("nudge copy", suggestNext(w, OPTS.plan)!.nudge, "Short on time? Do this one.");
-  check("full body ordered first", orderSlots(w, OPTS.plan)[0].templateId, "full");
+  check("nudges full body", shouldNudgeCatchUp(w), true);
+  check("suggests full", suggestNext(w)!.slot.templateId, "full");
+  check("nudge copy", suggestNext(w)!.nudge, "Short on time? Do this one.");
+  check("full body ordered first", orderSlots(w)[0].templateId, "full");
 }
 {
   // Friday but two already done -> no nudge, not under pressure
   const sessions = [s("2026-07-27", "upper"), s("2026-07-29", "lower")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-31")!, OPTS);
-  check("no nudge with 2 done", shouldNudgeCatchUp(w, OPTS.plan), false);
-  check("suggests remaining slot", suggestNext(w, OPTS.plan)!.slot.templateId, "full");
+  check("no nudge with 2 done", shouldNudgeCatchUp(w), false);
+  check("suggests remaining slot", suggestNext(w)!.slot.templateId, "full");
 }
 {
   // Friday, full body already done -> nudge cannot apply
   const sessions = [s("2026-07-27", "full")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-31")!, OPTS);
-  check("no nudge when full body done", shouldNudgeCatchUp(w, OPTS.plan), false);
+  check("no nudge when full body done", shouldNudgeCatchUp(w), false);
 }
 {
   // all done -> nothing to suggest
   const sessions = [s("2026-07-27","upper"), s("2026-07-28","lower"), s("2026-07-29","full")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-31")!, OPTS);
-  check("nothing suggested", suggestNext(w, OPTS.plan), null);
-  check("order keeps all three", orderSlots(w, OPTS.plan).length, 3);
+  check("nothing suggested", suggestNext(w), null);
+  check("order keeps all three", orderSlots(w).length, 3);
 }
 {
   // completed slots sort after open ones
   const sessions = [s("2026-07-27", "upper")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-28")!, OPTS);
-  check("done slot last", orderSlots(w, OPTS.plan).map((x) => x.done), [false, false, true]);
+  check("done slot last", orderSlots(w).map((x) => x.done), [false, false, true]);
 }
 
 
 // --- stats -----------------------------------------------------------------
-import { summarize, buildMonth, intensityLevel, weeklyHitRate, cumulativeVolume } from "../src/data/stats";
-import { shiftMonth, startOfWeek, startOfWeekKey } from "../src/data/dates";
+import { summarize, buildMonth, intensityLevel, weeklySets, cumulativeVolume } from "../src/data/stats";
+import { shiftMonth } from "../src/data/dates";
 const NOW = parseIsoDate("2026-07-29")!;
 console.log("\n== stats summary ==");
 {
@@ -333,28 +426,116 @@ console.log("\n== intensity buckets ==");
   check("19", intensityLevel(19), 4);
 }
 
-console.log("\n== weekly hit rate ==");
+console.log("\n== this week's sets ==");
 {
-  check("no sessions -> null rate", weeklyHitRate([], 12, OPTS, NOW)[0].rate, null);
+  const empty = weeklySets([], OPTS, NOW);
+  check("no sessions -> every tracked group at zero", empty.tracked.every((r) => r.done === 0), true);
+  check("tracked rows still render", empty.tracked.length, 10);
+  check("nothing extra", empty.extra, []);
 }
 {
-  // one perfect week, and it is the current week -> window starts there
-  const sessions = week("2026-07-27");
-  const rates = weeklyHitRate(sessions, 12, OPTS, NOW);
-  const by = Object.fromEntries(rates.map((r) => [r.muscle, r]));
-  check("only 1 week counted", by.quads.weeks, 1);
-  check("quads hit", by.quads.hit, 1);
-  check("quads rate", by.quads.rate, 1);
-  check("biceps hit (floor saves it)", by.biceps.hit, 1);
+  // A perfect three-day week fills every bar exactly.
+  const w = weeklySets(week("2026-07-27"), OPTS, NOW);
+  const by = Object.fromEntries(w.tracked.map((r) => [r.muscle, r]));
+  check("quads 8/8", [by.quads.done, by.quads.target], [8, 8]);
+  check("biceps 2/2", [by.biceps.done, by.biceps.target], [2, 2]);
+  check("upper back 4/4", [by[UPPER_BACK].done, by[UPPER_BACK].target], [4, 4]);
+  check("every bar full", w.tracked.every((r) => r.done === r.target), true);
+  // Core is logged but untracked, so it is a count, not a bar.
+  check("core is not a bar", w.tracked.some((r) => r.muscle === "core"), false);
+  check("core is an extra", w.extra.find((r) => r.muscle === "core")?.sets, 3);
+  check("extras carry a label", w.extra[0].label, "Core");
 }
 {
-  // two weeks tracked, only one complete
-  const sessions = [...week("2026-07-20"), s("2026-07-27", "upper")];
-  const rates = weeklyHitRate(sessions, 12, OPTS, NOW);
-  const by = Object.fromEntries(rates.map((r) => [r.muscle, r]));
-  check("2 weeks counted", by.quads.weeks, 2);
-  check("quads hit only the full week", by.quads.hit, 1);
-  check("quads rate", by.quads.rate, 0.5);
+  // Partial progress is the whole point: one upper day into the week.
+  const w = weeklySets([s("2026-07-27", "upper")], OPTS, NOW);
+  const by = Object.fromEntries(w.tracked.map((r) => [r.muscle, r]));
+  check("chest 4/7 partial", [by.chest.done, by.chest.target], [4, 7]);
+  check("quads 0/8 untouched", [by.quads.done, by.quads.target], [0, 8]);
+}
+{
+  // Last week's sessions do not bleed into this week's readout.
+  const w = weeklySets(week("2026-07-20"), OPTS, NOW);
+  check("previous week excluded", w.tracked.every((r) => r.done === 0), true);
+}
+{
+  // A tracked group logged on a plan that never programs it has no target, so
+  // it lands in the counts rather than inventing a denominator.
+  const forearms: SessionRecord = { ...s("2026-07-27", "upper"), sets: { forearms: 4 }, totalSets: 4 };
+  const w = weeklySets([forearms], OPTS, NOW);
+  check("forearms has no bar on three-day", w.tracked.some((r) => r.muscle === "forearms"), false);
+  check("forearms counted as extra", w.extra.find((r) => r.muscle === "forearms")?.sets, 4);
+  // On PPL it is programmed, so it becomes a bar.
+  const ppl = weeklySets([forearms], PPL, NOW);
+  check("forearms is a bar on ppl", ppl.tracked.find((r) => r.muscle === "forearms")?.target, 12);
+}
+
+console.log("\n== extra body parts added while logging ==");
+{
+  // Abs after push day: recorded, surfaced, no goal attached.
+  const push: SessionRecord = {
+    ...s("2026-07-27", "push"),
+    sets: { chest: 6, shoulders: 6, triceps: 6, core: 4 },
+    totalSets: 22,
+  };
+  const w = weeklySets([push], PPL, NOW);
+  check("abs are not a bar", w.tracked.some((r) => r.muscle === "core"), false);
+  check("abs are counted", w.extra.find((r) => r.muscle === "core")?.sets, 4);
+  check("abs show all time", cumulativeVolume([push]).find((t) => t.muscle === "core")?.sets, 4);
+}
+{
+  // Forearms on leg day, on a plan that programs forearms: the bar moves.
+  const legs: SessionRecord = {
+    ...s("2026-07-27", "legs"),
+    sets: { quads: 6, hamstrings: 6, glutes: 6, calves: 6, forearms: 3 },
+    totalSets: 27,
+  };
+  const w = weeklySets([legs], PPL, NOW);
+  const forearms = w.tracked.find((r) => r.muscle === "forearms");
+  check("forearms bar exists", forearms?.target, 12);
+  check("forearms bar moved", forearms?.done, 3);
+  check("forearms is not an extra", w.extra.some((r) => r.muscle === "forearms"), false);
+}
+
+console.log("\n== logging a previous workout ==");
+{
+  // The picker offers the plan's own sessions first, then everything else,
+  // with repeats collapsed.
+  const three = loggableTemplates(findPlan("three-day"), DEFAULT_TEMPLATES);
+  check("plan sessions lead", three.slice(0, 3).map((t) => t.id), ["upper", "lower", "full"]);
+  check("everything is offered", three.length, DEFAULT_TEMPLATES.length);
+  check("no duplicates", three.length, new Set(three.map((t) => t.id)).size);
+
+  const ppl = loggableTemplates(findPlan("ppl"), DEFAULT_TEMPLATES);
+  check("ppl repeats collapse", ppl.slice(0, 4).map((t) => t.id), ["push", "pull", "legs", "cardio"]);
+  check("ppl offers everything once", ppl.length, DEFAULT_TEMPLATES.length);
+  check("a different workout is reachable", ppl.some((t) => t.id === "other"), true);
+}
+{
+  // Decision 4: thirty days back, and no further.
+  const from = parseIsoDate("2026-08-02")!;
+  check("backdate limit", BACKDATE_LIMIT_DAYS, 30);
+  check("earliest loggable", formatIsoDate(earliestLoggableDate(from)), "2026-07-03");
+}
+{
+  // Decision 5: a backdated session counts fully in the week it lands in.
+  // Last week is missing its full body day; logging it now completes that week.
+  const sessions = [
+    s("2026-07-20", "upper"), s("2026-07-22", "lower"),
+    ...week("2026-07-27"),
+  ];
+  const before = deriveWeekState(sessions, parseIsoDate("2026-07-24")!, OPTS);
+  check("last week incomplete before", before.complete, false);
+  check("streak counts this week only", computeStreaks(sessions, OPTS, NOW).current, 1);
+
+  const backdated = [...sessions, s("2026-07-24", "full")];
+  const after = deriveWeekState(backdated, parseIsoDate("2026-07-24")!, OPTS);
+  check("backdated session completes that week", after.complete, true);
+  check("it fills the slot, not the bonus", after.bonusSessions.length, 0);
+  // Two complete weeks back to back, so the streak follows.
+  check("streak extends to 2", computeStreaks(backdated, OPTS, NOW).current, 2);
+  // And it does not touch the current week's readout.
+  check("this week's sets unaffected", weeklySets(backdated, OPTS, NOW).tracked.every((r) => r.done === r.target), true);
 }
 
 console.log("\n== cumulative volume ==");
@@ -362,7 +543,7 @@ console.log("\n== cumulative volume ==");
   const sessions = [...week("2026-07-20"), s("2026-07-27", "push")];
   const totals = cumulativeVolume(sessions);
   const by = Object.fromEntries(totals.map((t) => [t.muscle, t.sets]));
-  check("chest 7 + push 5", by.chest, 12);
+  check("chest 7 + push 6", by.chest, 13);
   check("calves", by.calves, 3);
   check("sorted desc", totals[0].sets >= totals[1].sets, true);
   check("empty", cumulativeVolume([]), []);
@@ -409,7 +590,7 @@ console.log("\n== labels and grouping ==");
 console.log("\n== starter content integrity ==");
 {
   check("ideas categories", SEED_IDEAS.length, 20);
-  check("rehab categories", SEED_REHAB.length, 16);
+  check("rehab categories", SEED_REHAB.length, 18);
 
   const slugs = STARTER_CONTENT.map((n) => `${n.category}/${n.slug}`);
   check("no duplicate files", new Set(slugs).size, slugs.length);
@@ -526,10 +707,19 @@ console.log("\n== ideas videos are wired to the page ==");
   check("rehab now has videos", rehabVids.length > 30, true);
   // Balance is the one area with no usable footage: the balance videos in the
   // sources are senior-falls content, which is the wrong framing here.
+  //
+  // Adductors and tibialis anterior are new in 0.3.1 and ship text only. Every
+  // id in this library is one that was actually checked against the video it
+  // claims to be; inventing a plausible eleven character id to close the gap
+  // would put a dead link under a named creator, which is worse than no link.
   const bare = STARTER_CONTENT.filter(
     (n) => n.category === "rehab" && (n.videos ?? []).length === 0,
   ).map((n) => n.slug);
-  check("only balance lacks video coverage", bare, ["balance"]);
+  check("areas awaiting video coverage", bare, [
+    "adductors",
+    "tibialis-anterior",
+    "balance",
+  ]);
 
   // the round trip that actually matters: seed -> markdown -> what the reader sees
   for (const slug of ["chest", "quads", "glutes", "start-here"]) {
@@ -572,8 +762,152 @@ console.log("\n== superseded categories ==");
 }
 
 
-console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);
+console.log("\n== custom routine ==");
+{
+  const custom = (day: number, sets: Record<string, number>): SessionRecord => {
+    const iso = `2026-08-0${day}`;
+    const date = parseIsoDate(iso)!;
+    return {
+      file: { path: `DOMS/log/${iso}-c${++n}.md` } as any,
+      date, dateIso: iso, weekKey: weekKeyFor(date, 1),
+      templateId: CUSTOM_TEMPLATE_ID, slot: "required",
+      sets, totalSets: Object.values(sets).reduce((a, b) => a + b, 0),
+      activity: null, planId: CUSTOM_PLAN_ID,
+    };
+  };
 
+  check("custom plan is flagged", isCustomPlan(findPlan(CUSTOM_PLAN_ID)), true);
+  check("custom prescribes nothing", findPlan(CUSTOM_PLAN_ID).slots.length, 0);
+  check("custom offers no bonus", bonusTemplatesFor(findPlan(CUSTOM_PLAN_ID), DEFAULT_TEMPLATES).length, 0);
+  check("session count clamps low", clampCustomSessions(0), 1);
+  check("session count clamps high", clampCustomSessions(99), 14);
+  check("session count rejects junk", clampCustomSessions("x"), 3);
+
+  const a = custom(3, { chest: 4, shoulders: 2 });
+  const b = custom(5, { quads: 6 });
+  const c = custom(6, { biceps: 3 });
+  const d = custom(7, { calves: 2 });
+  const mid = parseIsoDate("2026-08-05")!;
+  const end = parseIsoDate("2026-08-07")!;
+
+  const w2 = deriveWeekState([a, b], mid, CUSTOM);
+  check("2 of 3 done", [w2.requiredDone, w2.requiredTotal], [2, 3]);
+  check("pips match the bar", w2.slots.length, 3);
+  check("a logged workout is named by what it hit", w2.slots[0].name, "Chest & shoulders");
+  check("an unfilled one is a placeholder", w2.slots[2].name, "Workout 3");
+
+  const w3 = deriveWeekState([a, b, c], end, CUSTOM);
+  check("hitting the bar completes the week", w3.complete, true);
+
+  // Spec §2: extra sessions are a bonus and never raise the bar.
+  const w4 = deriveWeekState([a, b, c, d], end, CUSTOM);
+  check("a fourth does not raise the bar", [w4.requiredDone, w4.requiredTotal], [3, 3]);
+  check("a fourth still shows, as bonus", w4.bonusSessions.length, 1);
+  check("nothing to unlock on custom", w4.bonusUnlocked, false);
+  check("volume counts every session", w4.totalSets, 17);
+
+  check("a complete custom week streaks", computeStreaks([a, b, c], CUSTOM, end).current, 1);
+  check("an incomplete one does not", computeStreaks([a, b], CUSTOM, mid).current, 0);
+  check("raising the bar re-judges the week", computeStreaks([a, b, c], { ...CUSTOM, customSessions: 5 }, end).current, 0);
+
+  const tpl = findTemplate(CUSTOM_TEMPLATE_ID, DEFAULT_TEMPLATES)!;
+  check("the custom template prescribes nothing", Object.keys(tpl.sets).length, 0);
+  check("but still logs as gym work", tpl.kind, "strength");
+}
+
+console.log("\n== created days ==");
+{
+  const taken = new Set(DEFAULT_TEMPLATES.map((t) => t.id));
+  check("id is a readable slug", makeDayId("Arms and abs", taken), "day-arms-and-abs");
+  check("punctuation collapses", makeDayId("Chest / tris!", taken), "day-chest-tris");
+  check("an unnameable name still yields an id", makeDayId("!!!", taken), "day-day");
+  // Namespaced, so a day called "Push" cannot shadow the real push template.
+  check("never collides with a built-in", makeDayId("Push", taken), "day-push");
+  check("collisions suffix", makeDayId("Arms", new Set(["day-arms"])), "day-arms-2");
+  check("and keep counting", makeDayId("Arms", new Set(["day-arms", "day-arms-2"])), "day-arms-3");
+
+  const day = { id: "day-arms", name: "Arms", sets: { biceps: 4, triceps: 4 } };
+  check("set total", daySetTotal(day), 8);
+  const tpl = dayTemplate(day);
+  check("logs as gym work", tpl.kind, "strength");
+  check("flagged as the user's own", tpl.userDefined, true);
+  check("kept off prescribed routines", bonusTemplatesFor(findPlan("three-day"), [...DEFAULT_TEMPLATES, tpl]).some((t) => t.id === "day-arms"), false);
+
+  // Untrusted JSON, same as everything else in data.json.
+  check("non-array is nothing", normalizeCustomDays("nope"), []);
+  check("un-namespaced id dropped", normalizeCustomDays([{ id: "push", name: "X", sets: { chest: 1 } }]), []);
+  check("nameless dropped", normalizeCustomDays([{ id: "day-x", name: "  ", sets: { chest: 1 } }]), []);
+  check("bodiless dropped", normalizeCustomDays([{ id: "day-x", name: "X", sets: {} }]), []);
+  check("duplicate ids collapse", normalizeCustomDays([
+    { id: "day-x", name: "First", sets: { chest: 1 } },
+    { id: "day-x", name: "Second", sets: { chest: 2 } },
+  ]).length, 1);
+  const clean = normalizeCustomDays([
+    { id: "day-x", name: "X", sets: { chest: 3, bad: -1, worse: 1.5 } },
+  ]);
+  check("only whole non-negative counts survive", clean[0].sets, { chest: 3 });
+}
+
+console.log("\n== derived workout names ==");
+{
+  check("one body part", describeSets({ chest: 4 }), "Chest");
+  check("two, joined mid-phrase", describeSets({ chest: 4, shoulders: 2 }), "Chest & shoulders");
+  check("three or more collapse", describeSets({ chest: 4, shoulders: 2, triceps: 1 }), "Chest + 2 more");
+  check("uncounted parts are not named", describeSets({ chest: 4, shoulders: 0 }), "Chest");
+  check("nothing counted falls back", describeSets({}), "Custom workout");
+  check("canonical order, not insertion order", describeSets({ triceps: 1, chest: 2 }), "Chest & triceps");
+  check("an activity names itself", sessionLabel(other("2026-08-03", "Easy run"), DEFAULT_TEMPLATES), "Easy run");
+}
+
+console.log("\n== drafts ==");
+{
+  const d = newDraft("upper", parseIsoDate("2026-08-03")!);
+  check("keyed by workout and day", keyOf(d), "upper|2026-08-03");
+  check("an untouched draft is not kept", isWorthKeeping(d), false);
+  d.sets = { chest: 3 };
+  check("a counted one is", isWorthKeeping(d), true);
+  check("total is what was counted", draftTotal(d), 3);
+
+  // Drafts are untrusted JSON, exactly like settings.
+  check("junk normalizes to nothing", normalizeDrafts("nope"), {});
+  check("an unparseable date is dropped", normalizeDrafts({ a: { templateId: "upper", dateIso: "nope" } }), {});
+  check("a missing template is dropped", normalizeDrafts({ a: { dateIso: "2026-08-03" } }), {});
+  const clean = normalizeDrafts({
+    "upper|2026-08-03": {
+      templateId: "upper", dateIso: "2026-08-03",
+      sets: { chest: 3, negative: -2, fractional: 1.5, fine: 2 },
+      note: "hi", activity: "", updatedAt: Date.now(),
+    },
+  });
+  check("only whole non-negative counts survive", clean["upper|2026-08-03"].sets, { chest: 3, fine: 2 });
+
+  const now = Date.now();
+  const swept = sweepDrafts({
+    fresh: { templateId: "a", dateIso: "2026-08-03", sets: { chest: 1 }, note: "", activity: "", updatedAt: now },
+    stale: { templateId: "b", dateIso: "2026-08-03", sets: { chest: 1 }, note: "", activity: "", updatedAt: now - 8 * 864e5 },
+    empty: { templateId: "c", dateIso: "2026-08-03", sets: {}, note: "", activity: "", updatedAt: now },
+  }, now);
+  check("stale and empty drafts are swept on load", Object.keys(swept), ["fresh"]);
+}
+
+console.log("\n== rehab coverage ==");
+{
+  // 0.3.1 audit: the two genuine gaps in the body part list.
+  check("adductors are offered", findMuscle("adductors")?.label, "Adductors & groin");
+  check("tibialis anterior is offered", findMuscle("tibialis anterior")?.label, "Shins & tibialis");
+  check("hip flexors were already there", findMuscle("hip flexors")?.label, "Hip flexors");
+  check("feet were already there", findMuscle("feet")?.label, "Feet & arches");
+  check("new areas carry no weekly target", [isTracked("adductors"), isTracked("tibialis anterior")], [false, false]);
+  check("both reach the rehab sheet", [REHAB_AREAS.includes("adductors"), REHAB_AREAS.includes("tibialis anterior")], [true, true]);
+
+  // The rehab template is built from REHAB_AREAS, so the two cannot drift.
+  const rehab = findTemplate("rehab", DEFAULT_TEMPLATES)!;
+  check("every rehab area is on the sheet", REHAB_AREAS.every((a) => a in rehab.sets), true);
+  check("new areas start at zero", rehab.sets["adductors"], 0);
+  check("the common ones keep their suggestion", rehab.sets["rotator cuff"], 3);
+}
+
+console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);
 
 // ==========================================================================
 // 0.3 — cardio duration and the powerlifting split

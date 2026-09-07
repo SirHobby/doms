@@ -7,6 +7,11 @@ export interface StepperOptions {
   goal?: number;
   min?: number;
   max?: number;
+  /**
+   * Present only on rows the user added themselves, which is what makes them
+   * removable — and what marks them as extra rather than part of the plan.
+   */
+  onRemove?: () => void;
   onChange: (value: number) => void;
 }
 
@@ -44,7 +49,13 @@ export class Stepper extends Component {
     this.rowEl = row;
 
     const head = row.createDiv({ cls: "doms-stepper-head" });
-    const labelId = `doms-stepper-${this.options.label.replace(/\s+/g, "-")}`;
+    // Labels carry punctuation now ("Lats & lower back"), so strip anything
+    // that has no business in an id rather than emitting one and hoping.
+    const slug = this.options.label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const labelId = `doms-stepper-${slug}`;
     head.createSpan({
       cls: "doms-stepper-label",
       text: this.options.label,
@@ -56,6 +67,19 @@ export class Stepper extends Component {
         cls: "doms-stepper-goal",
         text: `goal ${this.options.goal}`,
       });
+    }
+
+    // Added by hand, so it can be taken away by hand. Subtle rather than loud:
+    // an extra row is a normal row, it just was not on the plan.
+    if (this.options.onRemove) {
+      row.addClass("is-extra");
+      const remove = head.createEl("button", {
+        cls: "doms-stepper-remove",
+        text: "×",
+      });
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Remove ${this.options.label}`);
+      this.registerDomEvent(remove, "click", () => this.options.onRemove?.());
     }
 
     const controls = row.createDiv({ cls: "doms-stepper-controls" });

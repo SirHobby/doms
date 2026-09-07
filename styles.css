@@ -351,6 +351,37 @@
   border-width: 2px;
 }
 
+/* A workout counted but not yet logged. It has to read as neither open nor
+   done: the accent edge says "you started this", and the actions say what the
+   two ways out of it are. */
+.doms-view .doms-slot-open.is-progress,
+.doms-view .doms-bonus-card.is-progress {
+  border-color: var(--doms-accent);
+  border-style: solid;
+  cursor: default;
+}
+
+.doms-view .doms-slot-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* Continue takes the room; discard is deliberately the smaller target, because
+   it throws away counting the user cannot get back. */
+.doms-view .doms-button-small {
+  min-height: 36px;
+  width: auto;
+  flex: 1 1 auto;
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-slot-actions .doms-button-secondary {
+  flex: 0 0 auto;
+  padding: 0 14px;
+}
+
 /* Completed slots collapse to one line — the decision is already made. */
 .doms-view .doms-slot-done {
   min-height: var(--doms-touch);
@@ -605,6 +636,82 @@
   color: var(--doms-muted);
   font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
+}
+
+/* Rows the user added. Distinguishable but deliberately quiet: an extra is a
+   normal row that simply was not on the plan. */
+
+.doms-view .doms-stepper.is-extra {
+  border-style: dashed;
+}
+
+.doms-view .doms-stepper-remove {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .doms-view .doms-stepper-remove:hover {
+    background-color: var(--doms-border);
+    color: var(--doms-text);
+  }
+}
+
+/* The "+" at the end of the list. Sized to match a stepper card so the grid
+   stays even, and dashed so it reads as an affordance rather than a row. */
+
+.doms-view .doms-stepper-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Fill the grid row rather than sitting at its own minimum: a short dashed
+     box beside a full height stepper reads as a broken card, not as the way to
+     add another one. */
+  align-self: stretch;
+  height: 100%;
+  min-height: var(--doms-touch);
+  padding: 10px;
+  border: 1px dashed var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-large);
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .doms-view .doms-stepper-add:hover {
+    border-color: var(--doms-accent);
+    color: var(--doms-accent);
+  }
+}
+
+.doms-view .doms-stepper-add:focus-visible,
+.doms-view .doms-stepper-remove:focus-visible {
+  outline: 2px solid var(--doms-accent);
+  outline-offset: 2px;
+}
+
+/* The picker is a long list on a small screen, so it scrolls inside the
+   dialog rather than pushing the dialog past the viewport. */
+
+.doms-musclepicker .doms-picker {
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
 }
 
 .doms-view .doms-stepper.is-met {
@@ -881,6 +988,44 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* --- untracked work ------------------------------------------------------
+   Body parts with no weekly target: counts only, deliberately quieter than a
+   bar. A goal the user never set should not look like one they missed. */
+
+.doms-view .doms-extra-note {
+  margin-top: 14px;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.doms-view .doms-extra-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.doms-view .doms-extra-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--doms-border);
+  border-radius: 999px;
+  background-color: var(--doms-bg);
+}
+
+.doms-view .doms-extra-label {
+  color: var(--doms-text);
+  font-size: var(--font-ui-smaller);
+}
+
+.doms-view .doms-extra-value {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
 /* =========================================================================
    Activity picker (a different workout)
    ========================================================================= */
@@ -889,6 +1034,53 @@
   display: flex;
   flex-direction: column;
   gap: var(--doms-gap);
+}
+
+/* "Log a custom workout": last on the page and quieter than the cards above it,
+   because it is for the session the plan did not ask for. */
+
+.doms-view .doms-custom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+}
+
+.doms-view .doms-custom .doms-bonus-card {
+  border-style: dashed;
+}
+
+/* "Your days" on the create-a-day sheet: what already exists, above the form
+   that makes another one. Removing one lives here because this is where someone
+   who wants it gone will look. */
+
+.doms-view .doms-days {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doms-view .doms-days-heading {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* The row is a flex line of name, meta, remove. Meta takes the slack so the
+   remove button stays pinned to the right edge. */
+.doms-view .doms-days .doms-slot-done .doms-slot-meta {
+  flex: 1 1 auto;
+  text-align: right;
+}
+
+/* A list of workout cards on a sheet. */
+
+.doms-view .doms-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+  margin-top: var(--doms-gap);
 }
 
 .doms-view .doms-chips {
@@ -990,6 +1182,73 @@
   font-weight: var(--font-semibold);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+/* On the content tabs the group heading is the control that opens the group,
+   so it is a full width button at a real touch size. In the body part picker
+   it stays a plain heading; both share the type treatment above. */
+
+.doms-view button.doms-picker-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--doms-touch);
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--doms-radius);
+  background-color: transparent;
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.doms-view button.doms-picker-group.is-open {
+  color: var(--doms-text);
+}
+
+@media (hover: hover) {
+  .doms-view button.doms-picker-group:hover {
+    background-color: var(--doms-bg);
+  }
+}
+
+.doms-view button.doms-picker-group:focus-visible {
+  outline: 2px solid var(--doms-accent);
+  outline-offset: 2px;
+}
+
+.doms-view .doms-picker-caret {
+  flex: 0 0 auto;
+  display: inline-block;
+  transition: transform 120ms ease;
+}
+
+.doms-view button.doms-picker-group.is-open .doms-picker-caret {
+  transform: rotate(90deg);
+}
+
+.doms-view .doms-picker-grouplabel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.doms-view .doms-picker-groupcount {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.doms-view .doms-chips.is-collapsed {
+  display: none;
+}
+
+/* Reduced motion turns the caret rotation off rather than easing it. */
+@media (prefers-reduced-motion: reduce) {
+  .doms-view .doms-picker-caret {
+    transition: none;
+  }
 }
 
 .doms-view .doms-chips {
@@ -1776,19 +2035,8 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
    Muscle picker ("add a body part" on a light day)
    ========================================================================= */
 
-.doms-view .doms-muscle-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 
-.doms-view .doms-muscle-toggle {
-  align-self: flex-start;
-}
 
-.doms-view .doms-muscle-options {
-  margin-bottom: 4px;
-}
 
 /* =========================================================================
    Light day prompt

@@ -1,6 +1,6 @@
 {
   "name": "doms",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "D.O.M.S \u2014 an opinionated, mobile-first workout tracker for Obsidian.",
   "main": "main.js",
   "private": true,

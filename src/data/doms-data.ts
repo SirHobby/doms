@@ -1,6 +1,6 @@
 import { App } from "obsidian";
-import type { WeightUnit } from "../settings/units";
 import { CivilDate, today, WeekDay } from "./dates";
+import type { WeightUnit } from "../settings/units";
 import {
   hasLiftHistory,
   summarizeLifts,
@@ -8,17 +8,27 @@ import {
   type LiftSummary,
 } from "./lifts";
 import { SessionStore } from "./session-store";
-import { findPlan, type Plan } from "./plans";
+import { clampCustomSessions, findPlan, type Plan } from "./plans";
+import { dayTemplate, type CustomDay } from "./custom-days";
 import { DEFAULT_TEMPLATES, Template } from "./templates";
 import type { CommitInput, SessionRecord, StreakState, WeekState } from "./types";
-import { computeStreaks, deriveWeekState } from "./week-state";
+import {
+  computeStreaks,
+  deriveWeekState,
+  type DeriveOptions,
+} from "./week-state";
 
 export interface DataConfig {
+  /** Unit new lift weights are written in, and their per-lift targets. */
+  weightUnit: WeightUnit;
+  liftGoals: LiftGoals;
   root: string;
   weekStart: WeekDay;
   planId: string;
-  weightUnit: WeightUnit;
-  liftGoals: LiftGoals;
+  /** The weekly bar on the custom plan. Ignored by every other plan. */
+  customSessions: number;
+  /** Days the user built on the custom plan. */
+  customDays: readonly CustomDay[];
 }
 
 /**
@@ -39,12 +49,22 @@ export class DomsData {
     this.store = new SessionStore(app, config);
   }
 
+  /**
+   * The built-in templates plus whatever days the user has created.
+   *
+   * Created days are always in this list, even on a prescribed routine, so a
+   * session logged under one still resolves its name after switching plans.
+   * What keeps them off other routines is the `userDefined` flag, not absence.
+   */
   get templates(): readonly Template[] {
-    return DEFAULT_TEMPLATES;
+    const days = this.config().customDays;
+    if (days.length === 0) return DEFAULT_TEMPLATES;
+    return [...DEFAULT_TEMPLATES, ...days.map(dayTemplate)];
   }
 
-  get plan(): Plan {
-    return findPlan(this.config().planId);
+  /** The user's created days, in the order they made them. */
+  get customDays(): readonly CustomDay[] {
+    return this.config().customDays;
   }
 
   /** The unit new lift weights are written in. */
@@ -52,11 +72,36 @@ export class DomsData {
     return this.config().weightUnit;
   }
 
-  private get options() {
+  /** Main lift history across every session, whatever plan logged it. */
+  liftSummaries(): LiftSummary[] {
+    return summarizeLifts(
+      this.sessions(),
+      this.weightUnit,
+      this.config().liftGoals,
+    );
+  }
+
+  hasLifts(): boolean {
+    return hasLiftHistory(this.sessions());
+  }
+
+  get plan(): Plan {
+    return findPlan(this.config().planId);
+  }
+
+  /**
+   * Everything the derivation functions need, in one place.
+   *
+   * Public because the Stats tab and the activity widget need the identical
+   * shape: three call sites building it by hand is how a new field ends up
+   * wired into one screen and silently missing from the others.
+   */
+  get options(): DeriveOptions {
     return {
       weekStart: this.config().weekStart,
       templates: this.templates,
       plan: this.plan,
+      customSessions: clampCustomSessions(this.config().customSessions),
     };
   }
 
@@ -95,18 +140,5 @@ export class DomsData {
     const template = this.templates.find((t) => t.id === templateId);
     if (!template) throw new Error(`D.O.M.S: unknown template "${templateId}".`);
     return this.commit({ templateId, sets: { ...template.sets }, date });
-  }
-
-  /** Main lift history across every session, whatever plan logged it. */
-  liftSummaries(): LiftSummary[] {
-    return summarizeLifts(
-      this.sessions(),
-      this.weightUnit,
-      this.config().liftGoals,
-    );
-  }
-
-  hasLifts(): boolean {
-    return hasLiftHistory(this.sessions());
   }
 }

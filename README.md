@@ -2,7 +2,7 @@
 
 **D**elayed **O**nset **M**uscle **S**oreness — an opinionated, mobile-first workout tracker for Obsidian.
 
-Most workout apps optimise for logging detail. This one optimises for **showing up**. No reps, no PRs, no exercise names in the log — just sets per muscle group, and whether you completed your week. The one exception is the powerlifting routine, which tracks the weight on the bar for its three main lifts, because a plan built around them is not honest without that number.
+Most workout apps optimise for logging detail. This one optimises for **showing up**. No weights, no reps, no PRs, no exercise names in the log — just sets per muscle group, and whether you completed your week.
 
 Your training history is plain markdown in your own vault. If this plugin disappears tomorrow, your data is still readable, queryable, and yours.
 
@@ -10,28 +10,37 @@ Your training history is plain markdown in your own vault. If this plugin disapp
 
 ## What it does
 
-**Week** — your routine as a set of slots. Tap one, count your sets as you go, log it. One tap logs the whole session as planned if you did exactly that. Forgot to log yesterday? Every logging screen carries a date, so you can put the session on the day it actually happened.
+**Week** — your routine as a set of slots. Tap one, count your sets as you go, log it. One tap logs the whole session as planned if you did exactly that. Trained something the session doesn't list? Tap **+** to add any body part — abs after push day, grip work, whatever it was — and it logs like the rest.
 
-**Stats** — sessions, current and best week streak, total sets, a month-by-month activity calendar, and per-muscle coverage over the last twelve weeks.
+Counting is saved as you go. Put your phone away between sets, switch to another note, come back tomorrow — the workout is still there, marked **In progress** on its card, with **Continue** and **Discard**. Nothing reaches your log until you commit it, so undo stays a single deleted file.
 
-**Ideas** — a browsable exercise library across 20 categories, with technique videos.
+Forgot yesterday? Every logging screen carries a date, so you can put the session on the day it actually happened. **Log a custom workout** at the bottom of the Week tab covers anything your routine didn't ask for — a missed session, an extra one, or something that fits no template at all. Pick the body parts you trained and log it; change the date in the header if it wasn't today. Backdating reaches 30 days, and a backdated session counts fully toward that week's totals, completion and streak.
 
-**Rehab** — physio-style strengthening for the small stabilising muscles that heavy lifts under-train. Rotator cuff, shoulder blades, hips, ankles, feet, wrists and more.
+**Stats** — sessions, current and best week streak, total sets, a month-by-month activity calendar, and **this week's sets** for each body part against what your routine asks of it, as a bar you can watch move.
+
+**Ideas** — a browsable exercise library across 20 categories, with technique videos. Grouped and collapsed by default, so it opens as a short list rather than a wall of tabs.
+
+**Rehab** — physio-style strengthening for the small stabilising muscles that heavy lifts under-train. Rotator cuff, shoulder blades, hips, adductors, knees, shins, ankles, feet, wrists and more.
 
 ---
 
 ## Choose your routine
 
-| Routine | Week |
-| --- | --- |
-| **Three days a week** *(default)* | Upper · Lower · Full body |
-| **Upper / lower, five days** | Upper ×2 · Lower ×2 · Cardio |
-| **Push / pull / legs, seven days** | Push ×2 · Pull ×2 · Legs ×2 · Cardio |
-| **Powerlifting, seven days** | Squat · Shoulders & arms · Light day ×2 · Deadlift · Bench · Cardio |
+| Routine | Week | Sets |
+| --- | --- | --- |
+| **Three days a week** *(default)* | Upper · Lower · Full body | ~49 |
+| **Upper / lower, five days** | Upper ×2 · Lower ×2 · Cardio | ~64 |
+| **Push / pull / legs, seven days** | Push ×2 · Pull ×2 · Legs ×2 · Cardio | ~132 |
+| **Powerlifting, seven days** | Squat · Shoulders & arms · Light day ×2 · Deadlift · Bench · Cardio | ~44 |
+| **Custom** | Nothing prescribed — you set the number | — |
 
-Weekly volume targets are **derived from whichever routine you pick**, never hardcoded, so a perfectly executed week never reads as a failure.
+On **Custom** there are no preset workouts. Build each session from the body parts you actually trained, and set your own bar for the week in settings. Any workout you log counts toward it, whatever it was, and — as on every other routine — extra sessions are a bonus that never raises the bar.
 
-Each session records the routine you were following at the time, so switching later leaves your past weeks judged by what you actually did. Switching mid-week offers to hold off until the next one starts, so a week you are partway through does not suddenly read as unstarted.
+Weekly volume targets are **derived from whichever routine you pick**, never hardcoded, so a perfectly executed week never reads as a failure. Push / pull / legs is sized so every tracked body part lands on twelve sets a week — six gym days should deliver more than three.
+
+Body parts that carry a target are the ones a routine is built around. Abs and rehab work don't: they're logged and counted the same way, and show up in your stats as sets done, but no bar ever tells you that you owe rotator cuff work.
+
+Each session records the routine you were following at the time, so switching later leaves your past weeks judged by what you actually did.
 
 ---
 
@@ -39,11 +48,9 @@ Each session records the routine you were following at the time, so switching la
 
 The powerlifting routine is the only one that goes beyond sets: squat, bench press and deadlift each log the weight on the bar for every set, in the order you did them. Still no reps — sets are what this app counts — just the one extra number a main lift needs.
 
-Those sets count toward your muscle volume exactly like any other set, so targets, hit rate and the calendar all keep working without a second system to reconcile. The weights themselves get their own read-out on the **Stats** tab: top set, session volume, and the trend over time, per lift.
+Those sets count toward your muscle volume exactly like any other set, so targets and the calendar keep working without a second system to reconcile. The weights get their own read-out on the **Stats** tab: a chart of your top set over time, and four numbers under it — your PR, how far it is from your goal, your average weight per set, and total sets logged.
 
-**Settings → Plan → Weight unit** picks pounds or kilograms for lifts you log from here on. Every session note stamps the unit it was written in, so changing this later never reinterprets a number you already logged.
-
----
+**Settings → Plan** picks pounds or kilograms and holds a goal per lift. Every session note stamps the unit it was written in, so changing the unit later never reinterprets a number you already logged, and a goal is optional — leave it empty and the card simply says so.
 
 ## Cardio and duration
 
@@ -51,7 +58,9 @@ Cardio, and any "different workout", can carry how long it took — 20, 30, 45, 
 
 Duration feeds the same intensity reading sets do: a day is scored by whichever is heavier, its set count or its time on the clock, so a two hour hike no longer paints the same faint square on the month calendar as a ten minute walk.
 
----
+## Changing routine
+
+Each session records the routine you were following at the time, so switching later leaves past weeks judged by what you actually did. Switching mid-week offers to hold off until the next one starts, so a week you are partway through does not suddenly read as unstarted.
 
 ## Your data
 
@@ -75,28 +84,6 @@ total_sets: 16
 
 Felt strong. Knee twinge on the last set of extensions.
 ```
-
-A powerlifting session adds two fields, and a timed one adds a third:
-
-```markdown
----
-doms: session
-date: 2026-09-06
-week: 2026-W36
-template: pl-bench
-plan: powerlifting
-slot: required
-sets:
-  chest: 8
-lifts:
-  bench: [135, 135, 185, 185, 205]
-lift_unit: lb
-minutes: 50
-total_sets: 8
----
-```
-
-`lifts` is one weight per set, in the order you did them — no reps, same rule as everywhere else. Those five bench sets are folded into `chest` alongside the three accessory sets the day asks for, which is where the 8 comes from, so it is still one number the calendar, targets and hit rate read; `lifts` sits beside it as extra detail, never counted twice. `lift_unit` is stamped per note, so changing your unit setting later never reinterprets a weight you already logged. `minutes` shows up on any session you timed, cardio or otherwise.
 
 Flat frontmatter, so Dataview and Bases can query your training history without the plugin. Your notes below the frontmatter are never touched.
 

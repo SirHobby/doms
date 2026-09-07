@@ -1,32 +1,39 @@
 import { Component, type App } from "obsidian";
 import { TAB_LABELS, TabId } from "../../constants";
 import {
+  formatIsoDate,
   formatShortDate,
   isSameDate,
   today,
   type CivilDate,
   type WeekDay,
 } from "../../data/dates";
-import { bonusTemplatesFor } from "../../data/plans";
+import { bonusTemplatesFor, isCustomPlan } from "../../data/plans";
 import {
   CARDIO_ACTIVITIES,
+  CUSTOM_TEMPLATE_ID,
   DEFAULT_ACTIVITIES,
-  DEFAULT_MUSCLE_GROUPS,
   findTemplate,
   OTHER_TEMPLATE_ID,
   type MuscleGroup,
 } from "../../data/templates";
+import { draftTotal, type SessionDraft } from "../../data/drafts";
+import { makeDayId } from "../../data/custom-days";
+import { orderSlots, suggestNext } from "../../data/suggest";
 import { lastLift } from "../../data/lifts";
 import type { LiftSets } from "../../data/types";
-import { orderSlots, suggestNext } from "../../data/suggest";
 import type { SessionRecord, StreakState, WeekState } from "../../data/types";
+import { sessionLabel } from "../../data/week-state";
 import type { AsciiKey } from "../../ui/ascii-fonts";
 import { pickCelebrationImage } from "../../data/celebration-media";
 import { Celebration, type CelebrationTier } from "../../ui/celebration";
+import { ConfirmModal } from "../../ui/confirm-modal";
 import { UndoToast } from "../../ui/undo-toast";
 import { ActivitySheet } from "../week/activity-sheet";
-import { BlankSheet } from "../week/blank-sheet";
 import { BonusCard } from "../week/bonus-card";
+import { CreateDayCard, CustomCard } from "../week/custom-card";
+import { CreateDaySheet } from "../week/create-day-sheet";
+import { DayCard } from "../week/day-card";
 import { OtherCard } from "../week/other-card";
 import { SessionSheet } from "../week/session-sheet";
 import { SlotCard } from "../week/slot-card";
@@ -110,6 +117,22 @@ export class WeekTab extends DomsTab {
 
     this.mount(new WeekSummary(body, week, streaks));
 
+    if (isCustomPlan(data.plan)) this.renderCustomWeek(body, week);
+    else this.renderPlannedWeek(body, week);
+
+    this.mount(
+      new OtherCard(body, {
+        existing: week.otherSessions,
+        onOpen: () => this.showActivitySheet(),
+      }),
+    );
+  }
+
+  private renderPlannedWeek(body: HTMLElement, week: WeekState): void {
+    const { data } = this.context.plugin;
+
+    // Plan-aware: the slot that salvages a short week is full body on the
+    // three day routine and a light day on powerlifting.
     const suggestion = suggestNext(week, data.plan);
     for (const slot of orderSlots(week, data.plan)) {
       this.mount(
@@ -117,7 +140,9 @@ export class WeekTab extends DomsTab {
           slot,
           template: findTemplate(slot.templateId, data.templates),
           nudge: suggestion?.slot === slot ? suggestion.nudge : null,
+          draft: this.draftFor(slot.templateId),
           onOpen: (templateId) => this.showSheet(templateId),
+          onDiscard: (draft) => this.confirmDiscard(draft),
         }),
       );
     }
@@ -132,15 +157,146 @@ export class WeekTab extends DomsTab {
       }),
     );
 
+    this.mount(this.customCard(body));
+  }
+
+  /**
+   * The custom routine has no slots to fill, so the week reads as what you have
+   * actually done plus one way to add to it. Sessions past the bar still show —
+   * turning up more than you promised should not make a workout disappear.
+   */
+  private renderCustomWeek(body: HTMLElement, week: WeekState): void {
+    const { data } = this.context.plugin;
+
+    for (const slot of week.slots) {
+      if (!slot.done) continue;
+      this.mount(
+        new SlotCard(body, {
+          slot,
+          template: findTemplate(slot.templateId, data.templates),
+          nudge: null,
+          onOpen: () => this.showCustomSheet(),
+        }),
+      );
+    }
+
+    for (const session of week.bonusSessions) {
+      this.mount(
+        new SlotCard(body, {
+          slot: {
+            templateId: session.templateId,
+            name: sessionLabel(session, data.templates),
+            done: true,
+            session,
+          },
+          template: null,
+          nudge: null,
+          onOpen: () => this.showCustomSheet(),
+        }),
+      );
+    }
+
+    // The user's own days: tap to log one, exactly like a prescribed slot.
+    for (const day of data.customDays) {
+      this.mount(
+        new DayCard(body, {
+          day,
+          draft: this.draftFor(day.id),
+          onOpen: (templateId) => this.showSheet(templateId),
+          onDiscard: (draft) => this.confirmDiscard(draft),
+        }),
+      );
+    }
+
+    this.mount(this.customCard(body));
     this.mount(
-      new OtherCard(body, {
-        existing: week.otherSessions,
-        onOpen: () => this.showActivitySheet(),
+      new CreateDayCard(body, { onOpen: () => this.showCreateDay() }),
+    );
+  }
+
+  /** Building a reusable day. Custom routine only — nothing else has a gap. */
+  private showCreateDay(): void {
+    const body = this.resetBody();
+    if (!body) return;
+    this.showMotivate(false);
+
+    const { plugin } = this.context;
+
+    this.mount(
+      new CreateDaySheet(body, {
+        app: plugin.app,
+        existing: plugin.data.customDays,
+        onBack: () => this.showWeek(),
+        onCreate: async (name, sets) => {
+          const taken = new Set(plugin.data.templates.map((t) => t.id));
+          plugin.settings.customDays = [
+            ...plugin.settings.customDays,
+            { id: makeDayId(name, taken), name, sets },
+          ];
+          await plugin.persistSettings();
+          this.showWeek();
+        },
+        onRemove: async (day) => {
+          plugin.settings.customDays = plugin.settings.customDays.filter(
+            (d) => d.id !== day.id,
+          );
+          await plugin.persistSettings();
+          this.showCreateDay();
+        },
       }),
     );
   }
 
-  private showActivitySheet(): void {
+  private customCard(body: HTMLElement): CustomCard {
+    return new CustomCard(body, {
+      draft: this.draftFor(CUSTOM_TEMPLATE_ID),
+      onOpen: () => this.showCustomSheet(),
+      onDiscard: (draft) => this.confirmDiscard(draft),
+    });
+  }
+
+  /**
+   * The draft for a workout on the day it would be logged for.
+   *
+   * Only today's is surfaced on the week: a draft you backdated belongs to a
+   * different day, and advertising it on this week's card would be a route into
+   * editing the wrong session.
+   */
+  private draftFor(templateId: string): SessionDraft | null {
+    return this.context.plugin.getDraft(templateId, formatIsoDate(today()));
+  }
+
+  /** Throwing away counted sets is worth one tap of friction. */
+  private confirmDiscard(draft: SessionDraft): void {
+    const { plugin } = this.context;
+    const total = draftTotal(draft);
+
+    const drop = () => {
+      plugin.clearDraft(draft.templateId, draft.dateIso);
+      this.showWeek();
+    };
+
+    if (total === 0) {
+      drop();
+      return;
+    }
+
+    new ConfirmModal(plugin.app, {
+      title: "Discard this workout?",
+      body: [
+        `${total} ${total === 1 ? "set" : "sets"} counted so far. Nothing has been logged yet, so this cannot be undone.`,
+      ],
+      confirmText: "Discard",
+      onConfirm: drop,
+    }).open();
+  }
+
+  /** The build-it-yourself sheet: no prescribed rows, add what you trained. */
+  private showCustomSheet(date?: CivilDate): void {
+    this.showSheet(CUSTOM_TEMPLATE_ID, date);
+  }
+
+  private showActivitySheet(date?: CivilDate): void {
     const body = this.resetBody();
     if (!body) return;
     this.showMotivate(false);
@@ -148,16 +304,20 @@ export class WeekTab extends DomsTab {
     this.mount(
       new ActivitySheet(body, {
         title: "A different workout",
+        templateId: OTHER_TEMPLATE_ID,
         activities: DEFAULT_ACTIVITIES,
         commitText: "Log it",
+        date,
+        draft: this.draftAt(OTHER_TEMPLATE_ID, date),
+        ...this.sheetChrome(),
+        onDraft: (draft, previousKey) => this.onDraft(draft, previousKey),
         // A four hour hike is not a light day either.
         duration: true,
-        ...this.sheetChrome(),
-        onCommit: (activity, note, date, minutes) =>
+        onCommit: (activity, note, when, minutes) =>
           this.commit({
             templateId: OTHER_TEMPLATE_ID,
             note,
-            date,
+            date: when,
             activity,
             minutes,
           }),
@@ -175,7 +335,28 @@ export class WeekTab extends DomsTab {
     };
   }
 
-  private showSheet(templateId: string): void {
+  private draftAt(templateId: string, date?: CivilDate): SessionDraft | null {
+    return this.context.plugin.getDraft(
+      templateId,
+      formatIsoDate(date ?? today()),
+    );
+  }
+
+  /**
+   * Persists an edit, moving the draft if the sheet's date changed. Never
+   * repaints: a rebuild here would destroy the sheet being typed into.
+   */
+  private onDraft(draft: SessionDraft, previousKey: string): void {
+    const { plugin } = this.context;
+
+    const [templateId, dateIso] = previousKey.split("|");
+    if (dateIso && dateIso !== draft.dateIso) {
+      plugin.clearDraft(templateId, dateIso);
+    }
+    plugin.saveDraft(draft);
+  }
+
+  private showSheet(templateId: string, date?: CivilDate): void {
     const body = this.resetBody();
     if (!body) return;
     this.showMotivate(false);
@@ -186,40 +367,28 @@ export class WeekTab extends DomsTab {
       return;
     }
 
+    // "A different workout" has its own sheet whichever route reaches it.
+    if (template.kind === "other") {
+      this.showActivitySheet(date);
+      return;
+    }
+
     // A cardio slot has no muscle groups, so steppers would be an empty list.
-    // It picks an activity and a duration instead, and still fills its slot.
+    // It picks an activity instead, and still fills its required slot.
     if (template.kind === "cardio") {
       this.mount(
         new ActivitySheet(body, {
           title: template.name,
-          activities: template.activities ?? CARDIO_ACTIVITIES,
+          templateId,
+          activities: CARDIO_ACTIVITIES,
           commitText: "Log it",
+          date,
+          draft: this.draftAt(templateId, date),
+          ...this.sheetChrome(),
           duration: true,
-          ...this.sheetChrome(),
-          onCommit: (activity, note, date, minutes) =>
-            this.commit({ templateId, note, date, activity, minutes }),
-        }),
-      );
-      return;
-    }
-
-    // A light day is scheduled but not prescribed: it fills its slot with
-    // whatever actually happened, starting from nothing.
-    if (template.kind === "blank") {
-      this.mount(
-        new BlankSheet(body, {
-          template,
-          muscles: DEFAULT_MUSCLE_GROUPS,
-          ...this.sheetChrome(),
-          onCommit: (sets, activity, note, date, minutes) =>
-            this.commit({
-              templateId,
-              sets,
-              note,
-              date,
-              activity: activity || undefined,
-              minutes,
-            }),
+          onDraft: (draft, previousKey) => this.onDraft(draft, previousKey),
+          onCommit: (activity, note, when, minutes) =>
+            this.commit({ templateId, note, date: when, activity, minutes }),
         }),
       );
       return;
@@ -229,13 +398,16 @@ export class WeekTab extends DomsTab {
     this.mount(
       new SessionSheet(body, {
         template,
+        date,
+        draft: this.draftAt(templateId, date),
         unit: data.weightUnit,
         // Resolved per call rather than captured, so backdating the sheet
         // compares against the workout that actually preceded it.
-        lastLift: (liftId, date) => lastLift(data.sessions(), liftId, date),
+        lastLift: (liftId, on) => lastLift(data.sessions(), liftId, on),
         ...this.sheetChrome(),
-        onCommit: (sets, note, date, lifts) =>
-          this.commit({ templateId, sets, note, date, lifts }),
+        onDraft: (draft, previousKey) => this.onDraft(draft, previousKey),
+        onCommit: (sets, note, when, lifts) =>
+          this.commit({ templateId, sets, note, date: when, lifts }),
       }),
     );
   }
@@ -249,6 +421,7 @@ export class WeekTab extends DomsTab {
     activity?: string;
     minutes?: number | null;
   }): Promise<void> {
+    const { templateId, date } = input;
     const { data } = this.context.plugin;
 
     // Streak before the write, so an extension can be detected after it.
@@ -257,11 +430,11 @@ export class WeekTab extends DomsTab {
     let record: SessionRecord;
     try {
       record = await data.commit({
-        templateId: input.templateId,
+        templateId,
         sets: input.sets ?? {},
         lifts: input.lifts,
         note: input.note,
-        date: input.date,
+        date,
         activity: input.activity,
         minutes: input.minutes ?? undefined,
       });
@@ -270,6 +443,9 @@ export class WeekTab extends DomsTab {
       this.showWeek();
       return;
     }
+
+    // The draft became a session, so it has nothing left to preserve.
+    this.context.plugin.clearDraft(templateId, formatIsoDate(date));
 
     const week = data.weekState();
     const streaks = data.streaks();
@@ -294,8 +470,7 @@ export class WeekTab extends DomsTab {
       detail = `${streaks.current} weeks running.`;
     } else if (week.complete) {
       tier = "week";
-      // The bar is whatever the chosen routine asks for, which is not always
-      // three — saying "three for three" on a seven day plan is just wrong.
+      // The bar is whatever the routine asks for, which is not always three.
       detail = `${week.requiredTotal} of ${week.requiredTotal}.`;
     }
 
@@ -313,15 +488,7 @@ export class WeekTab extends DomsTab {
   private offerUndo(record: SessionRecord): void {
     const { plugin } = this.context;
 
-    // A cardio session has no sets to report, so its duration is the only
-    // honest thing to say about it.
-    const what =
-      record.activity ??
-      (record.totalSets > 0
-        ? `${record.totalSets} sets`
-        : record.minutes
-          ? `${record.minutes} min`
-          : "your session");
+    const what = record.activity ?? `${record.totalSets} sets`;
     // A backdated session may land in a week the view is not showing, so the
     // toast is the only place that can say where it went.
     const when = isSameDate(record.date, today())
