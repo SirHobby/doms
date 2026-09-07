@@ -1,5 +1,5 @@
 import { planTemplates, type Plan } from "./plans";
-import { MuscleGroup, Template } from "./templates";
+import { MuscleGroup, Template, templateSetsWithLifts } from "./templates";
 
 /**
  * Weekly volume targets are derived from the active plan, never hardcoded
@@ -34,7 +34,10 @@ export function deriveVolumeTargets(
   // planTemplates repeats entries, so a plan with two push days counts its
   // chest volume twice — which is the whole point of the derived band.
   for (const template of planTemplates(plan, templates)) {
-    for (const [muscle, count] of Object.entries(template.sets)) {
+    // Lifts folded in, because that is the shape a committed session takes.
+    // Using raw sets would put the quads band at 3 on squat day while a
+    // completed day logs 8.
+    for (const [muscle, count] of Object.entries(templateSetsWithLifts(template))) {
       totals[muscle] = (totals[muscle] ?? 0) + count;
     }
   }

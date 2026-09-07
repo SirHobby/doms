@@ -1,7 +1,11 @@
 import { Component, type App } from "obsidian";
 import { today, type CivilDate, type WeekDay } from "../../data/dates";
+import type { LiftEntry } from "../../data/lifts";
 import type { MuscleGroup, Template } from "../../data/templates";
-import { sumSets } from "../../data/templates";
+import { findMainLift, sumSets, templateSetsWithLifts } from "../../data/templates";
+import type { LiftSets } from "../../data/types";
+import type { WeightUnit } from "../../settings/units";
+import { LiftCard } from "./lift-card";
 import { SheetHeader } from "./sheet-header";
 import { Stepper } from "./stepper";
 
@@ -10,11 +14,20 @@ export interface SessionSheetOptions {
   /** For the date picker the header opens. */
   app: App;
   weekStart: WeekDay;
+  /** Unit new lift weights are recorded in. */
+  unit: WeightUnit;
+  /**
+   * The last time a lift was trained before `date`. Resolved on demand so a
+   * backdated sheet compares against the workout that actually preceded it,
+   * rather than against one logged later.
+   */
+  lastLift: (liftId: string, date: CivilDate) => LiftEntry | null;
   onBack: () => void;
   onCommit: (
     sets: Record<MuscleGroup, number>,
     note: string,
     date: CivilDate,
+    lifts: LiftSets,
   ) => Promise<void>;
 }
 
@@ -34,6 +47,8 @@ export class SessionSheet extends Component {
   private commitEl: HTMLButtonElement | null = null;
   private noteEl: HTMLTextAreaElement | null = null;
   private header: SheetHeader | null = null;
+  /** One card per main lift this template tracks. Empty on every other day. */
+  private readonly liftCards = new Map<string, LiftCard>();
   private committing = false;
 
   constructor(
@@ -53,6 +68,7 @@ export class SessionSheet extends Component {
     this.register(() => root.detach());
 
     this.renderHeader(root);
+    this.renderLiftCards(root);
 
     const list = root.createDiv({ cls: "doms-sheet-list" });
     for (const muscle of Object.keys(this.goals)) {
@@ -82,8 +98,37 @@ export class SessionSheet extends Component {
       app: this.options.app,
       weekStart: this.options.weekStart,
       onBack: () => this.options.onBack(),
+      // A lift card's history line is relative to the sheet's date, so a
+      // backdate has to re-resolve it or the line quietly goes stale.
+      onDateChange: (date) => {
+        for (const [id, card] of this.liftCards) {
+          card.setLast(this.options.lastLift(id, date));
+        }
+      },
     });
     this.addChild(this.header);
+  }
+
+  /** One card per main lift this template tracks. A no-op on every other day. */
+  private renderLiftCards(root: HTMLElement): void {
+    const lifts = this.options.template.lifts;
+    if (!lifts || lifts.length === 0) return;
+
+    const wrap = root.createDiv({ cls: "doms-sheet-lifts" });
+    const date = this.header?.value ?? today();
+    for (const entry of lifts) {
+      const lift = findMainLift(entry.id);
+      if (!lift) continue; // Templates are trusted data, but never crash a sheet over it.
+      const card = new LiftCard(wrap, {
+        lift,
+        goal: entry.sets,
+        last: this.options.lastLift(entry.id, date),
+        unit: this.options.unit,
+        onChange: () => this.paintTotal(),
+      });
+      this.liftCards.set(entry.id, card);
+      this.addChild(card);
+    }
   }
 
   private renderNote(root: HTMLElement): void {
@@ -135,10 +180,10 @@ export class SessionSheet extends Component {
 
       try {
         await this.options.onCommit(
-          // Nothing counted means "I did the plan" — the one-tap fast path.
-          sumSets(this.sets) === 0 ? { ...this.goals } : { ...this.sets },
+          this.plannedSets(),
           this.noteEl?.value.trim() ?? "",
           this.header?.value ?? today(),
+          this.liftValues(),
         );
       } finally {
         this.committing = false;
@@ -146,9 +191,56 @@ export class SessionSheet extends Component {
     });
   }
 
+  /**
+   * What to write, given how much the user actually touched.
+   *
+   * Three cases, and the middle one is why this is not a one-liner:
+   *
+   * - **Steppers touched** — log what was counted. Unchanged behaviour.
+   * - **Steppers untouched, lift sets logged** — log the accessory *goals*.
+   *   The lift's real sets are folded in by the store, so passing the folded
+   *   goals here would count them twice.
+   * - **Nothing touched at all** — the one-tap fast path, and the case that
+   *   needs the fold. "Log as planned" on a bench day has to mean the whole
+   *   plan, which is five bench sets plus the accessories. Logging only the
+   *   accessories would under-record the day by exactly the lift, and since
+   *   the weekly band is derived from the folded count, every bench day
+   *   logged this way would read as a chest shortfall — the precise failure
+   *   the derived-target design exists to prevent.
+   *
+   * No weights are invented for that last case. Sets without weights is what
+   * every other session in this app records anyway, and the lift chart simply
+   * gets no point for a day whose weight was never entered.
+   */
+  private plannedSets(): Record<MuscleGroup, number> {
+    if (sumSets(this.sets) > 0) return { ...this.sets };
+    if (this.liftSetCount() > 0) return { ...this.goals };
+    return templateSetsWithLifts(this.options.template);
+  }
+
+  /** Weight per set for each lift that had anything logged against it. */
+  private liftValues(): LiftSets {
+    const out: LiftSets = {};
+    for (const [id, card] of this.liftCards) {
+      const weights = card.value;
+      if (weights.length > 0) out[id] = weights;
+    }
+    return out;
+  }
+
+  /** Sets logged on lift cards so far — real sets, so the total has to count them. */
+  private liftSetCount(): number {
+    let total = 0;
+    for (const card of this.liftCards.values()) total += card.value.length;
+    return total;
+  }
+
   private paintTotal(): void {
-    const total = sumSets(this.sets);
-    const goal = sumSets(this.goals);
+    const total = sumSets(this.sets) + this.liftSetCount();
+    // The per-muscle goals a Stepper shows exclude the lift day's main lift on
+    // purpose (the card shows its own goal), but the session total has to
+    // include it or a completed lift day reads as a shortfall.
+    const goal = sumSets(templateSetsWithLifts(this.options.template));
 
     this.totalEl?.setText(`${total} of ${goal} sets`);
     this.totalEl?.toggleClass("is-met", total >= goal && goal > 0);

@@ -1,5 +1,5 @@
 import { deriveWeekState, computeStreaks } from "../src/data/week-state";
-import { DEFAULT_TEMPLATES, REHAB_AREAS } from "../src/data/templates";
+import { DEFAULT_TEMPLATES, MAIN_LIFTS, REHAB_AREAS, findTemplate, templateSetsWithLifts, templateTotal } from "../src/data/templates";
 import { PLANS, findPlan, bonusTemplatesFor, slotCount } from "../src/data/plans";
 import { parseIsoDate, weekKeyFor, formatIsoDate, addDays } from "../src/data/dates";
 import type { SessionRecord } from "../src/data/types";
@@ -25,6 +25,7 @@ function s(iso: string, templateId: string): SessionRecord {
     weekKey: weekKeyFor(date, 1),
     templateId, slot: "required",
     sets: { ...tpl.sets }, totalSets: total, activity: null, planId: null,
+    lifts: {}, liftUnit: "lb", minutes: null,
   };
 }
 
@@ -36,6 +37,40 @@ function other(iso: string, activity: string): SessionRecord {
     weekKey: weekKeyFor(date, 1),
     templateId: "other", planId: null, slot: "other",
     sets: {}, totalSets: 0, activity,
+    lifts: {}, liftUnit: "lb", minutes: null,
+  };
+}
+
+/** A cardio session with a duration, which is what 0.3 added. */
+function cardio(iso: string, activity: string, minutes: number | null): SessionRecord {
+  const date = parseIsoDate(iso)!;
+  return {
+    file: { path: `DOMS/log/${iso}-c${++n}.md` } as any,
+    date, dateIso: iso,
+    weekKey: weekKeyFor(date, 1),
+    templateId: "cardio", planId: null, slot: "required",
+    sets: {}, totalSets: 0, activity,
+    lifts: {}, liftUnit: "lb", minutes,
+  };
+}
+
+/** A powerlifting session: accessory sets plus one main lift's weights. */
+function pl(iso: string, templateId: string, lifts: Record<string, number[]> = {}): SessionRecord {
+  const date = parseIsoDate(iso)!;
+  const tpl = DEFAULT_TEMPLATES.find((t) => t.id === templateId)!;
+  const sets: Record<string, number> = { ...tpl.sets };
+  for (const [id, weights] of Object.entries(lifts)) {
+    const muscle = MAIN_LIFTS.find((l) => l.id === id)!.muscle;
+    sets[muscle] = (sets[muscle] ?? 0) + weights.length;
+  }
+  const total = Object.values(sets).reduce((a, b) => a + b, 0);
+  return {
+    file: { path: `DOMS/log/${iso}-p${++n}.md` } as any,
+    date, dateIso: iso,
+    weekKey: weekKeyFor(date, 1),
+    templateId, planId: "powerlifting", slot: "required",
+    sets, totalSets: total, activity: null,
+    lifts, liftUnit: "lb", minutes: null,
   };
 }
 
@@ -180,61 +215,61 @@ console.log("\n== derived volume bands (spec §3 + absolute floor) ==");
 
 
 // --- suggestion / time pressure -------------------------------------------
-import { suggestNext, orderSlots, shouldNudgeFullBody } from "../src/data/suggest";
+import { suggestNext, orderSlots, shouldNudgeCatchUp } from "../src/data/suggest";
 console.log("\n== suggested next slot and full body nudge ==");
 {
   // Monday, nothing done: plain next up, no nudge
   const w = deriveWeekState([], parseIsoDate("2026-07-27")!, OPTS);
-  check("no nudge early in week", shouldNudgeFullBody(w), false);
-  check("suggests first open slot", suggestNext(w)!.slot.templateId, "upper");
-  check("nudge copy absent", suggestNext(w)!.nudge, null);
+  check("no nudge early in week", shouldNudgeCatchUp(w, OPTS.plan), false);
+  check("suggests first open slot", suggestNext(w, OPTS.plan)!.slot.templateId, "upper");
+  check("nudge copy absent", suggestNext(w, OPTS.plan)!.nudge, null);
 }
 {
   // Thursday (4 left), 0 done -> more than half over, under two slots
   const w = deriveWeekState([], parseIsoDate("2026-07-30")!, OPTS);
   check("daysLeft Thu", w.daysLeft, 4);
-  check("no nudge with 4 left", shouldNudgeFullBody(w), false);
+  check("no nudge with 4 left", shouldNudgeCatchUp(w, OPTS.plan), false);
 }
 {
   // Friday (3 left), 0 done -> nudge full body
   const w = deriveWeekState([], parseIsoDate("2026-07-31")!, OPTS);
   check("daysLeft Fri", w.daysLeft, 3);
-  check("nudges full body", shouldNudgeFullBody(w), true);
-  check("suggests full", suggestNext(w)!.slot.templateId, "full");
-  check("nudge copy", suggestNext(w)!.nudge, "Short on time? Do this one.");
-  check("full body ordered first", orderSlots(w)[0].templateId, "full");
+  check("nudges full body", shouldNudgeCatchUp(w, OPTS.plan), true);
+  check("suggests full", suggestNext(w, OPTS.plan)!.slot.templateId, "full");
+  check("nudge copy", suggestNext(w, OPTS.plan)!.nudge, "Short on time? Do this one.");
+  check("full body ordered first", orderSlots(w, OPTS.plan)[0].templateId, "full");
 }
 {
   // Friday but two already done -> no nudge, not under pressure
   const sessions = [s("2026-07-27", "upper"), s("2026-07-29", "lower")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-31")!, OPTS);
-  check("no nudge with 2 done", shouldNudgeFullBody(w), false);
-  check("suggests remaining slot", suggestNext(w)!.slot.templateId, "full");
+  check("no nudge with 2 done", shouldNudgeCatchUp(w, OPTS.plan), false);
+  check("suggests remaining slot", suggestNext(w, OPTS.plan)!.slot.templateId, "full");
 }
 {
   // Friday, full body already done -> nudge cannot apply
   const sessions = [s("2026-07-27", "full")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-31")!, OPTS);
-  check("no nudge when full body done", shouldNudgeFullBody(w), false);
+  check("no nudge when full body done", shouldNudgeCatchUp(w, OPTS.plan), false);
 }
 {
   // all done -> nothing to suggest
   const sessions = [s("2026-07-27","upper"), s("2026-07-28","lower"), s("2026-07-29","full")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-31")!, OPTS);
-  check("nothing suggested", suggestNext(w), null);
-  check("order keeps all three", orderSlots(w).length, 3);
+  check("nothing suggested", suggestNext(w, OPTS.plan), null);
+  check("order keeps all three", orderSlots(w, OPTS.plan).length, 3);
 }
 {
   // completed slots sort after open ones
   const sessions = [s("2026-07-27", "upper")];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-28")!, OPTS);
-  check("done slot last", orderSlots(w).map((x) => x.done), [false, false, true]);
+  check("done slot last", orderSlots(w, OPTS.plan).map((x) => x.done), [false, false, true]);
 }
 
 
 // --- stats -----------------------------------------------------------------
 import { summarize, buildMonth, intensityLevel, weeklyHitRate, cumulativeVolume } from "../src/data/stats";
-import { shiftMonth } from "../src/data/dates";
+import { shiftMonth, startOfWeek, startOfWeekKey } from "../src/data/dates";
 const NOW = parseIsoDate("2026-07-29")!;
 console.log("\n== stats summary ==");
 {
@@ -538,3 +573,459 @@ console.log("\n== superseded categories ==");
 
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);
+
+
+// ==========================================================================
+// 0.3 — cardio duration and the powerlifting split
+// ==========================================================================
+
+import { durationLevel, dayLevel } from "../src/data/stats";
+import { findPlan as plan_, planTracksLifts, POWERLIFTING_PLAN_ID } from "../src/data/plans";
+import { groupSets, formatLiftSets, liftHistory, lastLift, describeLastLift, prefillWeight, summarizeLift, summarizeLifts, hasLiftHistory } from "../src/data/lifts";
+import { normalizeLiftGoals } from "../src/settings/types";
+import { parseLifts, parseMinutes, foldLiftsIntoSets } from "../src/data/session-store";
+import { formatWeight, WEIGHT_STEP } from "../src/settings/units";
+import { formatMinutes } from "../src/view/week/duration-picker";
+
+const PL = { ...OPTS, plan: plan_(POWERLIFTING_PLAN_ID) };
+
+console.log("\n== duration intensity: a four hour ride is not a light day ==");
+{
+  check("nothing recorded", durationLevel(0), 0);
+  check("negative is nothing", durationLevel(-5), 0);
+  check("10 min is light", durationLevel(10), 1);
+  check("20 min light", durationLevel(20), 1);
+  check("30 min light", durationLevel(30), 1);
+  check("31 min steps up", durationLevel(31), 2);
+  check("44 min", durationLevel(44), 2);
+  check("45 min medium", durationLevel(45), 3);
+  check("59 min medium", durationLevel(59), 3);
+  check("60 min full", durationLevel(60), 4);
+  check("240 min full", durationLevel(240), 4);
+}
+
+console.log("\n== a day is as heavy as the heaviest thing in it ==");
+{
+  check("sets only", dayLevel(16, 0), 3);
+  check("minutes only", dayLevel(0, 90), 4);
+  check("light lift + long ride takes the ride", dayLevel(4, 90), 4);
+  check("heavy lift + short walk takes the lift", dayLevel(20, 15), 4);
+  check("nothing at all", dayLevel(0, 0), 0);
+}
+
+console.log("\n== the bug this fixes, end to end ==");
+{
+  // Before 0.3 both of these painted the same faintest square.
+  const sessions = [
+    cardio("2026-07-06", "Easy run", 20),
+    cardio("2026-07-08", "Zone 2 cycling", 240),
+    cardio("2026-07-10", "Swim", null),
+  ];
+  const m = buildMonth(sessions, 2026, 7, OPTS);
+  const byDay = Object.fromEntries(m.cells.filter(Boolean).map((c) => [c!.date.day, c!]));
+  check("20 min run reads light", byDay[6].level, 1);
+  check("4 hour ride reads full", byDay[8].level, 4);
+  check("they are no longer the same", byDay[6].level !== byDay[8].level, true);
+  check("no duration recorded still shows up", byDay[10].level, 1);
+  check("minutes surface on the cell", byDay[8].minutes, 240);
+  check("a rest day is still empty", byDay[7].level, 0);
+  check("cardio adds no phantom sets", m.totalSets, 0);
+}
+
+console.log("\n== minutes parsing is defensive ==");
+{
+  check("absent is null, not zero", parseMinutes(undefined), null);
+  check("null", parseMinutes(null), null);
+  check("empty string", parseMinutes(""), null);
+  check("zero is nothing recorded", parseMinutes(0), null);
+  check("negative rejected", parseMinutes(-30), null);
+  check("string number accepted", parseMinutes("45"), 45);
+  check("rounded", parseMinutes(45.6), 46);
+  check("garbage rejected", parseMinutes("about an hour"), null);
+  check("capped at a day", parseMinutes(99999), 1440);
+}
+
+console.log("\n== duration labels ==");
+{
+  check("under an hour", formatMinutes(45), "45 min");
+  check("exactly an hour", formatMinutes(60), "1 h");
+  check("past an hour", formatMinutes(90), "1 h 30 m");
+  check("two hours", formatMinutes(120), "2 h");
+}
+
+console.log("\n== the powerlifting plan ==");
+{
+  const p = plan_(POWERLIFTING_PLAN_ID);
+  check("plan exists", p.id, POWERLIFTING_PLAN_ID);
+  check("seven days", p.slots.length, 7);
+  check("slot order", p.slots, ["pl-squat","pl-shoulders-arms","pl-light","pl-deadlift","pl-bench","pl-light","cardio"]);
+  check("tracks lifts", planTracksLifts(p, DEFAULT_TEMPLATES), true);
+  check("three day plan does not", planTracksLifts(plan_("three-day"), DEFAULT_TEMPLATES), false);
+  check("every slot resolves to a template", p.slots.every((id) => findTemplate(id, DEFAULT_TEMPLATES) !== null), true);
+  check("catch-up slot is the light day", p.catchUpTemplateId, "pl-light");
+}
+
+console.log("\n== main lifts ==");
+{
+  check("exactly three, forever", MAIN_LIFTS.length, 3);
+  check("ids", MAIN_LIFTS.map((l) => l.id), ["squat", "bench", "deadlift"]);
+  check("squat is quad volume", MAIN_LIFTS.find((l) => l.id === "squat")!.muscle, "quads");
+  check("bench is chest volume", MAIN_LIFTS.find((l) => l.id === "bench")!.muscle, "chest");
+  check("deadlift is hamstring volume", MAIN_LIFTS.find((l) => l.id === "deadlift")!.muscle, "hamstrings");
+
+  // Only the three lift days declare a lift, and only one each.
+  const withLifts = DEFAULT_TEMPLATES.filter((t) => (t.lifts?.length ?? 0) > 0);
+  check("three templates track a lift", withLifts.map((t) => t.id), ["pl-squat","pl-deadlift","pl-bench"]);
+  check("one lift each", withLifts.every((t) => t.lifts!.length === 1), true);
+}
+
+console.log("\n== lift sets fold into their muscle ==");
+{
+  const squatDay = findTemplate("pl-squat", DEFAULT_TEMPLATES)!;
+  check("raw sets exclude the lift", squatDay.sets.quads, 3);
+  check("folded sets include it", templateSetsWithLifts(squatDay).quads, 8);
+  // The split is the lift plus its one paired body part, nothing else: a squat
+  // day must not quietly put glutes or core on the sheet.
+  check("squat day is quads only", Object.keys(templateSetsWithLifts(squatDay)), ["quads"]);
+  check("template total counts the lift", templateTotal(squatDay), 5 + 3);
+
+  const bench = findTemplate("pl-bench", DEFAULT_TEMPLATES)!;
+  check("bench folds into chest", templateSetsWithLifts(bench).chest, 8);
+  check("bench day is chest only", Object.keys(templateSetsWithLifts(bench)), ["chest"]);
+  const dl = findTemplate("pl-deadlift", DEFAULT_TEMPLATES)!;
+  check("deadlift folds into hamstrings", templateSetsWithLifts(dl).hamstrings, 7);
+  check("deadlift day is hamstrings only", Object.keys(templateSetsWithLifts(dl)), ["hamstrings"]);
+
+  // "Shoulders + arms", where arms is the two groups the app counts.
+  const arms = findTemplate("pl-shoulders-arms", DEFAULT_TEMPLATES)!;
+  check("day 2 is shoulders and arms", Object.keys(arms.sets).sort(), ["biceps", "shoulders", "triceps"]);
+  check("day 2 tracks no lift", arms.lifts, undefined);
+  check("a light day prescribes nothing", Object.keys(findTemplate("pl-light", DEFAULT_TEMPLATES)!.sets), []);
+
+  // A template with no lifts must be unchanged by the fold.
+  const upper = findTemplate("upper", DEFAULT_TEMPLATES)!;
+  check("no lifts, no change", templateSetsWithLifts(upper), upper.sets);
+}
+
+console.log("\n== the derived band matches what a completed day logs ==");
+{
+  const targets = deriveVolumeTargets(plan_(POWERLIFTING_PLAN_ID), DEFAULT_TEMPLATES);
+  const by = Object.fromEntries(targets.map((t) => [t.muscle, t]));
+  // squat day quads 8 + light days 0 = 8 for the week
+  check("quads target counts the squat", by.quads.target, 8);
+  check("chest target counts the bench", by.chest.target, 8);
+  check("hamstrings comes from the deadlift day alone", by.hamstrings.target, 7);
+  check("shoulders comes from day 2 alone", by.shoulders.target, 5);
+  check("a perfect week lands in the quads band", isWithinBand(by.quads, 8), true);
+  // Only what the routine actually programs carries a weekly target. Padding
+  // the lift days would have given glutes, calves, core and back a band that
+  // nothing in the plan is built to hit.
+  check("no target for anything unprogrammed", targets.map((t) => t.muscle).sort(),
+    ["biceps", "chest", "hamstrings", "quads", "shoulders", "triceps"]);
+}
+
+console.log("\n== folding at commit never double counts ==");
+{
+  const folded = foldLiftsIntoSets({ quads: 3, glutes: 2 }, { squat: [135, 135, 225] });
+  check("lift sets added to quads", folded.quads, 6);
+  check("untouched muscle", folded.glutes, 2);
+  check("empty lifts is a no-op", foldLiftsIntoSets({ quads: 3 }, {}), { quads: 3 });
+  check("lift on a muscle with no accessories", foldLiftsIntoSets({}, { bench: [100, 100] }).chest, 2);
+  // The input must not be mutated: the sheet reuses it.
+  const original = { quads: 3 };
+  foldLiftsIntoSets(original, { squat: [100] });
+  check("input untouched", original, { quads: 3 });
+}
+
+console.log("\n== lift frontmatter parsing is defensive ==");
+{
+  check("well formed", parseLifts({ squat: [135, 225] }), { squat: [135, 225] });
+  check("unknown lift dropped", parseLifts({ curl: [50] }), {});
+  check("non-array dropped", parseLifts({ squat: 135 }), {});
+  check("zero and negative weights dropped", parseLifts({ squat: [0, -5, 100] }), { squat: [100] });
+  check("string weights coerced", parseLifts({ bench: ["135", "185"] }), { bench: [135, 185] });
+  check("garbage weights dropped", parseLifts({ bench: ["heavy"] }), {});
+  check("empty list not stored", parseLifts({ squat: [] }), {});
+  check("null", parseLifts(null), {});
+  check("array at the top level", parseLifts([1, 2]), {});
+  check("float noise rounded", parseLifts({ squat: [100.005] }), { squat: [100.01] });
+}
+
+console.log("\n== set grouping reads the way a lifter talks ==");
+{
+  check("two runs", groupSets([145, 145, 225, 225]), [{ weight: 145, count: 2 }, { weight: 225, count: 2 }]);
+  check("single set", groupSets([100]), [{ weight: 100, count: 1 }]);
+  check("empty", groupSets([]), []);
+  // A ramp back down is three runs, because that is what happened.
+  check("non-consecutive repeats stay separate", groupSets([135, 185, 135]).length, 3);
+
+  check("the requested phrasing", formatLiftSets([145, 145, 225, 225], "lb"), "2 x 145 lb, 2 x 225 lb");
+  check("a lone set has no multiplier", formatLiftSets([225], "lb"), "225 lb");
+  check("kg", formatLiftSets([60, 60], "kg"), "2 x 60 kg");
+  check("halves survive", formatWeight(102.5, "kg"), "102.5 kg");
+  check("no trailing zeros", formatWeight(135, "lb"), "135 lb");
+  check("plate-sized steps", [WEIGHT_STEP.lb, WEIGHT_STEP.kg], [5, 2.5]);
+}
+
+console.log("\n== lift history ==");
+{
+  const sessions = [
+    pl("2026-07-06", "pl-squat", { squat: [135, 135, 225, 225] }),
+    pl("2026-07-08", "pl-bench", { bench: [95, 135, 135] }),
+    pl("2026-07-13", "pl-squat", { squat: [135, 225, 245] }),
+    pl("2026-07-20", "pl-squat", { squat: [135, 225, 235] }),
+  ];
+
+  const squat = liftHistory(sessions, "squat");
+  check("three squat sessions", squat.length, 3);
+  check("oldest first", squat.map((e) => e.dateIso), ["2026-07-06","2026-07-13","2026-07-20"]);
+  check("top set", squat[1].topSet, 245);
+  check("sets counted", squat[0].sets, 4);
+  check("volume is the sum of the bar weights", squat[0].volume, 720);
+  check("bench kept separate", liftHistory(sessions, "bench").length, 1);
+  check("a lift never logged", liftHistory(sessions, "deadlift"), []);
+
+  check("last squat overall", lastLift(sessions, "squat")!.dateIso, "2026-07-20");
+  // Backdating: compare against the workout that actually preceded it.
+  check("last squat before the 13th", lastLift(sessions, "squat", parseIsoDate("2026-07-13")!)!.dateIso, "2026-07-06");
+  check("nothing precedes the first", lastLift(sessions, "squat", parseIsoDate("2026-07-01")!), null);
+  check("no history at all", lastLift(sessions, "deadlift"), null);
+
+  check("the line above the card", describeLastLift(lastLift(sessions, "squat", parseIsoDate("2026-07-13")!)),
+    "Last workout, Mon 6 Jul: 2 x 135 lb, 2 x 225 lb");
+  check("no history, no line", describeLastLift(null), null);
+
+  // Prefill is last time's *first* set: lifters ramp from the same place.
+  check("prefill", prefillWeight(lastLift(sessions, "squat")), 135);
+  check("prefill with no history", prefillWeight(null), null);
+
+  const summary = summarizeLift(sessions, "squat", "lb");
+  check("sessions", summary.sessions, 3);
+  check("total sets", summary.totalSets, 10);
+  check("best ever", summary.best, 245);
+  check("best date", formatIsoDate(summary.bestDate!), "2026-07-13");
+  check("latest top set", summary.latest, 235);
+  check("change against the previous session", summary.change, -10);
+  check("name", summary.name, "Squat");
+
+  check("all three summarised", summarizeLifts(sessions, "lb").map((l) => l.id), ["squat","bench","deadlift"]);
+  check("a lift with no history summarises to zero", summarizeLifts(sessions, "lb")[2].sessions, 0);
+  check("change needs two sessions", summarizeLift(sessions, "bench", "lb").change, null);
+  check("vault has lift data", hasLiftHistory(sessions), true);
+  check("a three day vault has none", hasLiftHistory([s("2026-07-06", "upper")]), false);
+}
+
+console.log("\n== the light day fills its slot, unlike a different workout ==");
+{
+  const light = findTemplate("pl-light", DEFAULT_TEMPLATES)!;
+  check("kind", light.kind, "blank");
+  check("nothing prescribed", Object.keys(light.sets).length, 0);
+  check("carries its prompt", light.blankPrompt, "Remember, it's a light day.");
+  check("offers suggestions", light.activities!.length > 0, true);
+  check("declares no lift", light.lifts, undefined);
+
+  // Two light days in one week must fill both slots, not one plus a bonus.
+  const sessions = [
+    pl("2026-07-08", "pl-light"),
+    pl("2026-07-11", "pl-light"),
+  ];
+  const w = deriveWeekState(sessions, parseIsoDate("2026-07-11")!, PL);
+  check("seven slots", w.requiredTotal, 7);
+  check("both light days filled", w.requiredDone, 2);
+  check("named by occurrence", w.slots.filter((x) => x.templateId === "pl-light").map((x) => x.name), ["Light day 1", "Light day 2"]);
+  check("nothing spilled to bonus", w.bonusSessions.length, 0);
+  check("a light day is not an 'other' session", w.otherSessions.length, 0);
+}
+
+console.log("\n== a complete powerlifting week ==");
+{
+  const sessions = [
+    pl("2026-07-06", "pl-squat", { squat: [135, 225, 225, 245, 245] }),
+    pl("2026-07-07", "pl-shoulders-arms"),
+    pl("2026-07-08", "pl-light"),
+    pl("2026-07-09", "pl-deadlift", { deadlift: [225, 315, 315, 335] }),
+    pl("2026-07-10", "pl-bench", { bench: [135, 135, 185, 185, 195] }),
+    pl("2026-07-11", "pl-light"),
+    cardio("2026-07-12", "Zone 2 cycling", 75),
+  ];
+  const w = deriveWeekState(sessions, parseIsoDate("2026-07-12")!, PL);
+  check("7 of 7", [w.requiredDone, w.requiredTotal], [7, 7]);
+  check("complete", w.complete, true);
+  check("bonus unlocked", w.bonusUnlocked, true);
+  check("no strays", w.bonusSessions.length, 0);
+  check("quads volume counts the squat", w.volume.quads, 8);
+  check("chest volume counts the bench", w.volume.chest, 8);
+
+  const st = computeStreaks(sessions, PL, parseIsoDate("2026-07-12")!);
+  check("a complete week is a streak of one", st.current, 1);
+}
+
+console.log("\n== migration: switching split leaves history alone ==");
+{
+  // Three complete push/pull/legs weeks, then a move to powerlifting.
+  const ppl = (mondayIso: string) => {
+    const d = parseIsoDate(mondayIso)!;
+    const iso = (o: number) => formatIsoDate(addDays(d, o));
+    return ["push","pull","legs","push","pull","legs","cardio"].map((id, i) => {
+      const rec = s(iso(i), id === "cardio" ? "cardio" : id);
+      return { ...rec, planId: "ppl" };
+    });
+  };
+  const history = [...ppl("2026-06-01"), ...ppl("2026-06-08"), ...ppl("2026-06-15")];
+
+  // The user is now on powerlifting. Past weeks must still read as complete.
+  const st = computeStreaks(history, PL, parseIsoDate("2026-06-21")!);
+  check("three past ppl weeks survive the switch", st.best, 3);
+  check("current streak intact", st.current, 3);
+
+  // And judged the other way round too: a three day history under powerlifting.
+  const threeDay = [...week("2026-06-01"), ...week("2026-06-08")].map((r) => ({ ...r, planId: "three-day" }));
+  check("three day weeks survive too", computeStreaks(threeDay, PL, parseIsoDate("2026-06-14")!).best, 2);
+
+  // No template id collides between the old split and the new one.
+  const plIds = plan_(POWERLIFTING_PLAN_ID).slots;
+  const oldIds = [...plan_("ppl").slots, ...plan_("three-day").slots, ...plan_("upper-lower").slots];
+  const shared = plIds.filter((id) => oldIds.includes(id));
+  check("only cardio is shared, and it means the same thing", shared, ["cardio"]);
+}
+
+console.log("\n== powerlifting templates stay inside their plan ==");
+{
+  const onThreeDay = bonusTemplatesFor(plan_("three-day"), DEFAULT_TEMPLATES).map((t) => t.id);
+  check("no squat day offered on the three day plan", onThreeDay, ["push","pull","legs","rehab"]);
+
+  const onPl = bonusTemplatesFor(plan_(POWERLIFTING_PLAN_ID), DEFAULT_TEMPLATES).map((t) => t.id);
+  check("ordinary gym work is still a bonus on powerlifting", onPl, ["upper","lower","full","push","pull","legs","rehab"]);
+  check("no pl template offered as its own bonus", onPl.some((id) => id.startsWith("pl-")), false);
+}
+
+console.log("\n== the catch-up nudge follows the plan ==");
+{
+  // Friday of a powerlifting week with nothing done.
+  const w = deriveWeekState([], parseIsoDate("2026-07-10")!, PL);
+  check("behind and late", shouldNudgeCatchUp(w, PL.plan), true);
+  check("surfaces the light day", suggestNext(w, PL.plan)!.slot.templateId, "pl-light");
+  check("ordered first", orderSlots(w, PL.plan)[0].templateId, "pl-light");
+
+  // Four of seven done is not behind.
+  const done = [
+    pl("2026-07-06","pl-squat"), pl("2026-07-07","pl-shoulders-arms"),
+    pl("2026-07-08","pl-light"), pl("2026-07-09","pl-deadlift"),
+  ];
+  const ahead = deriveWeekState(done, parseIsoDate("2026-07-10")!, PL);
+  check("no nudge when on track", shouldNudgeCatchUp(ahead, PL.plan), false);
+
+  // Plans naming no catch-up template get none.
+  const uw = deriveWeekState([], parseIsoDate("2026-07-10")!, UL);
+  check("upper/lower has no catch-up slot", shouldNudgeCatchUp(uw, UL.plan), false);
+}
+
+console.log("\n== week keys order correctly, which is what defers a switch ==");
+{
+  check("same year", "2026-W36" < "2026-W37", true);
+  check("padded weeks sort numerically", "2026-W09" < "2026-W10", true);
+  check("across a year boundary", "2026-W52" < "2027-W01", true);
+  check("equal week is not before", "2026-W37" < "2026-W37", false);
+}
+
+console.log("\n== the mid-week hazard the deferred switch exists to avoid ==");
+{
+  // Three push/pull/legs sessions logged Mon-Wed, then the user switches to
+  // powerlifting on the Thursday. Nothing is lost — but this is what it looks
+  // like, and it is why the switch can be deferred to the week boundary.
+  const inProgress = ["push", "pull", "legs"].map((id, i) =>
+    ({ ...s(formatIsoDate(addDays(parseIsoDate("2026-07-06")!, i)), id), planId: "ppl" }));
+
+  const asPpl = deriveWeekState(inProgress, parseIsoDate("2026-07-09")!, PPL);
+  check("under the old plan the week reads 3 of 7", [asPpl.requiredDone, asPpl.requiredTotal], [3, 7]);
+  check("nothing stray", asPpl.bonusSessions.length, 0);
+
+  const asPl = deriveWeekState(inProgress, parseIsoDate("2026-07-09")!, PL);
+  check("switching now empties the week", asPl.requiredDone, 0);
+  check("the work is still there, as strays", asPl.bonusSessions.length, 3);
+  check("and its volume still counts", asPl.totalSets, inProgress.reduce((a, r) => a + r.totalSets, 0));
+
+  // The point: no note changed, only the lens. Deferring means the week is
+  // never seen through the wrong one.
+  check("no session was rewritten", inProgress.map((r) => r.templateId), ["push","pull","legs"]);
+
+  // And the streak is computed per-week under the plan each week was logged
+  // under, so even an immediate switch cannot retroactively break history.
+  const past = [
+    ...["push","pull","legs","push","pull","legs","cardio"].map((id, i) =>
+      ({ ...s(formatIsoDate(addDays(parseIsoDate("2026-06-29")!, i)), id), planId: "ppl" })),
+    ...inProgress,
+  ];
+  check("last week still counts as complete on the new plan", computeStreaks(past, PL, parseIsoDate("2026-07-09")!).best, 1);
+}
+
+console.log("\n== deferring: the week the new plan takes over from ==");
+{
+  // resolvePendingPlan() compares the current week key against the stored one.
+  // Thursday 9 July 2026 sits in W28; the next week is W29.
+  const thursday = parseIsoDate("2026-07-09")!;
+  check("current week", weekKeyFor(thursday, 1), "2026-W28");
+  check("next week", weekKeyFor(addDays(startOfWeek(thursday, 1), 7), 1), "2026-W29");
+  check("not yet due", weekKeyFor(thursday, 1) < "2026-W29", true);
+  // On the Monday it becomes due, and stays due every day after.
+  check("due on the Monday", weekKeyFor(parseIsoDate("2026-07-13")!, 1) < "2026-W29", false);
+  check("still due later that week", weekKeyFor(parseIsoDate("2026-07-17")!, 1) < "2026-W29", false);
+}
+
+console.log("\n== a week key resolves back to its own first day ==");
+{
+  // Exact inverse of weekKeyFor, which is what lets a stored key be shown as
+  // a date rather than as vault vocabulary.
+  for (const iso of ["2026-01-01", "2026-07-09", "2026-12-31", "2027-01-04", "2024-02-29"]) {
+    const date = parseIsoDate(iso)!;
+    const key = weekKeyFor(date, 1);
+    check(`  ${iso} round trips`, formatIsoDate(startOfWeekKey(key, 1)!), formatIsoDate(startOfWeek(date, 1)));
+  }
+  check("a Sunday-start week too", formatIsoDate(startOfWeekKey(weekKeyFor(parseIsoDate("2026-07-09")!, 0), 0)!),
+    formatIsoDate(startOfWeek(parseIsoDate("2026-07-09")!, 0)));
+  check("malformed key", startOfWeekKey("nonsense", 1), null);
+  check("week 0 rejected", startOfWeekKey("2026-W00", 1), null);
+  check("week 54 rejected", startOfWeekKey("2026-W54", 1), null);
+}
+
+console.log("\n== lift goals and per-lift stat card numbers ==");
+{
+  const sessions = [
+    pl("2026-06-15", "pl-bench", { bench: [100, 150, 200] }),
+    pl("2026-06-22", "pl-bench", { bench: [100, 200, 250] }),
+  ];
+  // volume 450 + 550 = 1000 across 6 sets
+  const none = summarizeLift(sessions, "bench", "lb");
+  check("PR is the heaviest set ever", none.best, 250);
+  check("total sets logged", none.totalSets, 6);
+  check("average per set", none.averageWeight, 166.7);
+  check("no goal set", [none.goal, none.toGoal], [null, null]);
+
+  const short = summarizeLift(sessions, "bench", "lb", 315);
+  check("goal recorded", short.goal, 315);
+  check("distance from PR to goal", short.toGoal, 65);
+
+  const met = summarizeLift(sessions, "bench", "lb", 225);
+  check("goal reached reads as zero or less", met.toGoal <= 0, true);
+  check("exactly on the goal counts as reached", summarizeLift(sessions, "bench", "lb", 250).toGoal, 0);
+
+  check("a nonsense goal is no goal", summarizeLift(sessions, "bench", "lb", 0).goal, null);
+  check("a lift with no history averages zero", summarizeLift(sessions, "squat", "lb").averageWeight, 0);
+
+  const all = summarizeLifts(sessions, "lb", { bench: 315, squat: 405 });
+  // Canonical order is squat, bench, deadlift.
+  check("goals applied per lift", all.map((l) => l.goal), [405, 315, null]);
+}
+
+console.log("\n== goal settings are validated like everything else from disk ==");
+{
+  check("well formed", normalizeLiftGoals({ squat: 405, bench: 315, deadlift: 495 }),
+    { squat: 405, bench: 315, deadlift: 495 });
+  check("unknown lift dropped", normalizeLiftGoals({ curl: 100 }), {});
+  check("zero is no goal", normalizeLiftGoals({ squat: 0 }), {});
+  check("negative dropped", normalizeLiftGoals({ squat: -100 }), {});
+  check("string coerced", normalizeLiftGoals({ squat: "405" }), { squat: 405 });
+  check("garbage dropped", normalizeLiftGoals({ squat: "heavy" }), {});
+  check("null", normalizeLiftGoals(null), {});
+  check("array", normalizeLiftGoals([405]), {});
+}

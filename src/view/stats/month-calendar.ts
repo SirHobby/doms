@@ -119,7 +119,10 @@ export class MonthCalendar extends Component {
       const el = days.createDiv({ cls: "doms-calendar-cell" });
       el.dataset.level = String(cell.level);
       el.setText(String(cell.date.day));
-      el.setAttribute("title", this.describe(cell.dateIso, cell.sets, cell.sessions));
+      el.setAttribute(
+        "title",
+        this.describe(cell.dateIso, cell.sets, cell.minutes, cell.sessions),
+      );
 
       if (cell.dateIso === formatIsoDate(this.current)) el.addClass("is-today");
     }
@@ -135,12 +138,20 @@ export class MonthCalendar extends Component {
   private describe(
     dateIso: string,
     sets: number,
+    minutes: number,
     sessions: readonly SessionRecord[],
   ): string {
     if (sessions.length === 0) return `${dateIso}: nothing logged`;
     const names = sessions
       .map((session) => session.activity ?? session.templateId)
       .join(", ");
-    return `${dateIso}: ${names}${sets > 0 ? ` · ${sets} sets` : ""}`;
+
+    // Sets are what a gym day is measured in; minutes are what a cardio day is
+    // measured in. A day can honestly carry both.
+    const parts: string[] = [];
+    if (sets > 0) parts.push(`${sets} sets`);
+    if (minutes > 0) parts.push(`${minutes} min`);
+
+    return `${dateIso}: ${names}${parts.length > 0 ? ` · ${parts.join(" · ")}` : ""}`;
   }
 }

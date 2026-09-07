@@ -8,6 +8,7 @@ import {
 import type { SessionRecord } from "../../data/types";
 import type { AsciiKey } from "../../ui/ascii-fonts";
 import { BarList } from "../stats/bar-list";
+import { LiftPanel } from "../stats/lift-panel";
 import { MonthCalendar } from "../stats/month-calendar";
 import { MetricCards } from "../stats/metric-cards";
 import { DomsTab, type TabContext } from "./doms-tab";
@@ -42,6 +43,7 @@ export class StatsTab extends DomsTab {
     }
 
     this.renderActivity(body, sessions, options);
+    this.renderMainLifts(body, context);
     this.renderHitRate(body, sessions, options);
     this.renderVolume(body, sessions);
   }
@@ -53,6 +55,18 @@ export class StatsTab extends DomsTab {
   ): void {
     this.section(body, "Activity");
     this.addChild(new MonthCalendar(body, { sessions, stats: options }));
+  }
+
+  private renderMainLifts(body: HTMLElement, context: TabContext): void {
+    const { data } = context.plugin;
+
+    // Gated on lift history existing anywhere in the vault, not on the plan
+    // currently selected: switching away from powerlifting must never hide
+    // what was already lifted under it.
+    if (!data.hasLifts()) return;
+
+    this.section(body, "Main lifts");
+    this.addChild(new LiftPanel(body, { summaries: data.liftSummaries() }));
   }
 
   private renderHitRate(

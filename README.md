@@ -2,7 +2,7 @@
 
 **D**elayed **O**nset **M**uscle **S**oreness — an opinionated, mobile-first workout tracker for Obsidian.
 
-Most workout apps optimise for logging detail. This one optimises for **showing up**. No weights, no reps, no PRs, no exercise names in the log — just sets per muscle group, and whether you completed your week.
+Most workout apps optimise for logging detail. This one optimises for **showing up**. No reps, no PRs, no exercise names in the log — just sets per muscle group, and whether you completed your week. The one exception is the powerlifting routine, which tracks the weight on the bar for its three main lifts, because a plan built around them is not honest without that number.
 
 Your training history is plain markdown in your own vault. If this plugin disappears tomorrow, your data is still readable, queryable, and yours.
 
@@ -27,10 +27,29 @@ Your training history is plain markdown in your own vault. If this plugin disapp
 | **Three days a week** *(default)* | Upper · Lower · Full body |
 | **Upper / lower, five days** | Upper ×2 · Lower ×2 · Cardio |
 | **Push / pull / legs, seven days** | Push ×2 · Pull ×2 · Legs ×2 · Cardio |
+| **Powerlifting, seven days** | Squat · Shoulders & arms · Light day ×2 · Deadlift · Bench · Cardio |
 
 Weekly volume targets are **derived from whichever routine you pick**, never hardcoded, so a perfectly executed week never reads as a failure.
 
-Each session records the routine you were following at the time, so switching later leaves your past weeks judged by what you actually did.
+Each session records the routine you were following at the time, so switching later leaves your past weeks judged by what you actually did. Switching mid-week offers to hold off until the next one starts, so a week you are partway through does not suddenly read as unstarted.
+
+---
+
+## Main lift tracking
+
+The powerlifting routine is the only one that goes beyond sets: squat, bench press and deadlift each log the weight on the bar for every set, in the order you did them. Still no reps — sets are what this app counts — just the one extra number a main lift needs.
+
+Those sets count toward your muscle volume exactly like any other set, so targets, hit rate and the calendar all keep working without a second system to reconcile. The weights themselves get their own read-out on the **Stats** tab: top set, session volume, and the trend over time, per lift.
+
+**Settings → Plan → Weight unit** picks pounds or kilograms for lifts you log from here on. Every session note stamps the unit it was written in, so changing this later never reinterprets a number you already logged.
+
+---
+
+## Cardio and duration
+
+Cardio, and any "different workout", can carry how long it took — 20, 30, 45, 60 or 90 minutes, or a number of your own. It is optional everywhere: skip it and the session logs exactly as it always did.
+
+Duration feeds the same intensity reading sets do: a day is scored by whichever is heavier, its set count or its time on the clock, so a two hour hike no longer paints the same faint square on the month calendar as a ten minute walk.
 
 ---
 
@@ -56,6 +75,28 @@ total_sets: 16
 
 Felt strong. Knee twinge on the last set of extensions.
 ```
+
+A powerlifting session adds two fields, and a timed one adds a third:
+
+```markdown
+---
+doms: session
+date: 2026-09-06
+week: 2026-W36
+template: pl-bench
+plan: powerlifting
+slot: required
+sets:
+  chest: 8
+lifts:
+  bench: [135, 135, 185, 185, 205]
+lift_unit: lb
+minutes: 50
+total_sets: 8
+---
+```
+
+`lifts` is one weight per set, in the order you did them — no reps, same rule as everywhere else. Those five bench sets are folded into `chest` alongside the three accessory sets the day asks for, which is where the 8 comes from, so it is still one number the calendar, targets and hit rate read; `lifts` sits beside it as extra detail, never counted twice. `lift_unit` is stamped per note, so changing your unit setting later never reinterprets a weight you already logged. `minutes` shows up on any session you timed, cardio or otherwise.
 
 Flat frontmatter, so Dataview and Bases can query your training history without the plugin. Your notes below the frontmatter are never touched.
 

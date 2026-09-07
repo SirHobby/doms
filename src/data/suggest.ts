@@ -1,3 +1,4 @@
+import type { Plan } from "./plans";
 import type { SlotState, WeekState } from "./types";
 
 export interface Suggestion {
@@ -7,8 +8,13 @@ export interface Suggestion {
 }
 
 /**
- * Full body is the time pressure recommendation: if the week is more than half
- * over and fewer than two slots are done, surface it first (spec §2).
+ * The time pressure recommendation: if the week is more than half over and the
+ * user is behind, surface the slot that salvages the week rather than the one
+ * that is merely next (spec §2).
+ *
+ * Which slot that is belongs to the plan — full body on the three day plan, a
+ * light day on powerlifting — so it is read from `plan.catchUpTemplateId`
+ * rather than hardcoded. Plans that name none simply get no nudge.
  */
 const FULL_BODY_ID = "full";
 
@@ -17,11 +23,25 @@ export function isSecondHalfOfWeek(week: WeekState): boolean {
   return week.daysLeft <= 3;
 }
 
-export function shouldNudgeFullBody(week: WeekState): boolean {
+/**
+ * "Behind" scales with the plan: under half the week's slots done. On the
+ * three day plan that is the original "fewer than two".
+ */
+function isBehind(week: WeekState): boolean {
+  return week.requiredDone < week.requiredTotal / 2;
+}
+
+export function catchUpTemplateId(plan?: Plan): string | null {
+  return plan?.catchUpTemplateId ?? (plan ? null : FULL_BODY_ID);
+}
+
+export function shouldNudgeCatchUp(week: WeekState, plan?: Plan): boolean {
+  const id = catchUpTemplateId(plan);
+  if (!id) return false;
   return (
     isSecondHalfOfWeek(week) &&
-    week.requiredDone < 2 &&
-    week.slots.some((slot) => slot.templateId === FULL_BODY_ID && !slot.done)
+    isBehind(week) &&
+    week.slots.some((slot) => slot.templateId === id && !slot.done)
   );
 }
 
@@ -29,14 +49,15 @@ export function shouldNudgeFullBody(week: WeekState): boolean {
  * The app suggests a next slot but never blocks one (spec §2). This only
  * affects ordering and a line of copy.
  */
-export function suggestNext(week: WeekState): Suggestion | null {
+export function suggestNext(week: WeekState, plan?: Plan): Suggestion | null {
   const open = week.slots.filter((slot) => !slot.done);
   if (open.length === 0) return null;
 
-  if (shouldNudgeFullBody(week)) {
-    const fullBody = open.find((slot) => slot.templateId === FULL_BODY_ID);
-    if (fullBody) {
-      return { slot: fullBody, nudge: "Short on time? Do this one." };
+  if (shouldNudgeCatchUp(week, plan)) {
+    const id = catchUpTemplateId(plan);
+    const catchUp = open.find((slot) => slot.templateId === id);
+    if (catchUp) {
+      return { slot: catchUp, nudge: "Short on time? Do this one." };
     }
   }
 
@@ -44,8 +65,8 @@ export function suggestNext(week: WeekState): Suggestion | null {
 }
 
 /** Open slots in suggested order, completed ones after (spec §4.1). */
-export function orderSlots(week: WeekState): SlotState[] {
-  const suggestion = suggestNext(week);
+export function orderSlots(week: WeekState, plan?: Plan): SlotState[] {
+  const suggestion = suggestNext(week, plan);
   const open = week.slots.filter((slot) => !slot.done);
   const done = week.slots.filter((slot) => slot.done);
 

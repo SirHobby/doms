@@ -1,7 +1,16 @@
 import { Platform } from "obsidian";
-import { DEFAULT_WEEK_START, isWeekDay, WeekDay } from "../data/dates";
+import { DEFAULT_WEEK_START, isWeekDay, isWeekKey, WeekDay } from "../data/dates";
 import { DEFAULT_ROOT_FOLDER, normalizeRoot } from "../data/paths";
+import { MAIN_LIFT_IDS } from "../data/templates";
+import type { LiftGoals } from "../data/lifts";
 import { DEFAULT_PLAN_ID, PLANS } from "../data/plans";
+import {
+  DEFAULT_WEIGHT_UNIT,
+  isWeightUnit,
+  type WeightUnit,
+} from "./units";
+
+export type { WeightUnit } from "./units";
 
 /**
  * Accent presets from spec §6. "inherit" is the default and is represented as
@@ -63,6 +72,23 @@ export interface DomsSettings {
   /** Plan */
   planId: string;
   weekStart: WeekDay;
+  /**
+   * A routine change that has been agreed but has not taken effect yet, so a
+   * week already in progress finishes under the routine it was started on.
+   * Both are null when no switch is scheduled.
+   */
+  pendingPlanId: string | null;
+  /** Week key the pending plan takes over from, e.g. "2026-W37". */
+  pendingPlanFrom: string | null;
+
+  /** Lifts */
+  weightUnit: WeightUnit;
+  /**
+   * Target bar weight per main lift, in whatever unit was current when it was
+   * set. Absent or zero means no goal, which is the default: a goal is an
+   * invitation, not something the app should invent on the user's behalf.
+   */
+  liftGoals: LiftGoals;
 
   /** Celebration */
   celebrationMode: CelebrationMode;
@@ -78,6 +104,10 @@ export const DEFAULT_SETTINGS: DomsSettings = {
   titleSize: "auto",
   planId: DEFAULT_PLAN_ID,
   weekStart: DEFAULT_WEEK_START,
+  pendingPlanId: null,
+  pendingPlanFrom: null,
+  weightUnit: DEFAULT_WEIGHT_UNIT,
+  liftGoals: {},
   celebrationMode: "animation",
   celebrationFolder: "",
   rootFolder: DEFAULT_ROOT_FOLDER,
@@ -121,6 +151,25 @@ export function normalizeSettings(raw: unknown): DomsSettings {
     weekStart: isWeekDay(data.weekStart)
       ? data.weekStart
       : DEFAULT_SETTINGS.weekStart,
+    // A pending switch is only meaningful as a pair, and only to a plan that
+    // still exists — a half-written value must not strand the user on a
+    // routine they cannot see.
+    pendingPlanId:
+      typeof data.pendingPlanId === "string" &&
+      PLANS.some((p) => p.id === data.pendingPlanId) &&
+      isWeekKey(data.pendingPlanFrom)
+        ? data.pendingPlanId
+        : null,
+    pendingPlanFrom:
+      isWeekKey(data.pendingPlanFrom) &&
+      typeof data.pendingPlanId === "string" &&
+      PLANS.some((p) => p.id === data.pendingPlanId)
+        ? data.pendingPlanFrom
+        : null,
+    weightUnit: isWeightUnit(data.weightUnit)
+      ? data.weightUnit
+      : DEFAULT_SETTINGS.weightUnit,
+    liftGoals: normalizeLiftGoals(data.liftGoals),
     celebrationMode:
       data.celebrationMode === "folder" ? "folder" : "animation",
     celebrationFolder:
@@ -132,4 +181,23 @@ export function normalizeSettings(raw: unknown): DomsSettings {
         ? normalizeRoot(data.rootFolder)
         : DEFAULT_SETTINGS.rootFolder,
   };
+}
+
+/**
+ * Goals arrive from disk as untrusted JSON, and only the three known lifts are
+ * accepted. A non-positive or unparseable value is dropped rather than stored
+ * as zero, so "no goal" has exactly one representation.
+ */
+export function normalizeLiftGoals(raw: unknown): LiftGoals {
+  const out: LiftGoals = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+
+  const data = raw as Record<string, unknown>;
+  for (const id of MAIN_LIFT_IDS) {
+    const value = typeof data[id] === "number" ? data[id] : Number(data[id]);
+    if (Number.isFinite(value) && value > 0) {
+      out[id] = Math.round(value * 100) / 100;
+    }
+  }
+  return out;
 }

@@ -28,6 +28,12 @@ export const REHAB_AREAS = [
   "balance",
 ] as const;
 
+/**
+ * Declared here rather than imported from plans.ts, which imports this module:
+ * the id is a plain string on both sides and a cycle would be worse.
+ */
+export const POWERLIFTING_PLAN_ID = "powerlifting";
+
 export const DEFAULT_MUSCLE_GROUPS = [
   "chest",
   "back",
@@ -44,14 +50,61 @@ export const DEFAULT_MUSCLE_GROUPS = [
 export type MuscleGroup = string;
 
 /**
+ * The three lifts a powerlifting week is built around. Deliberately closed:
+ * weight tracking exists for the lifts whose number is the point of the
+ * session, not as a back door to logging every exercise by name.
+ */
+export const MAIN_LIFT_IDS = ["squat", "bench", "deadlift"] as const;
+
+export type MainLiftId = (typeof MAIN_LIFT_IDS)[number];
+
+export interface MainLift {
+  id: MainLiftId;
+  name: string;
+  /** Short form, for chart axes and tight rows. */
+  short: string;
+  /**
+   * Where this lift's sets land in the volume readout. A squat is quad volume;
+   * pretending otherwise would leave the derived band unreachable on a plan
+   * whose main quad work *is* the squat.
+   */
+  muscle: MuscleGroup;
+}
+
+export const MAIN_LIFTS: readonly MainLift[] = [
+  { id: "squat", name: "Squat", short: "Squat", muscle: "quads" },
+  { id: "bench", name: "Bench press", short: "Bench", muscle: "chest" },
+  { id: "deadlift", name: "Deadlift", short: "Deadlift", muscle: "hamstrings" },
+] as const;
+
+export function findMainLift(id: string): MainLift | null {
+  return MAIN_LIFTS.find((lift) => lift.id === id) ?? null;
+}
+
+export function isMainLiftId(value: unknown): value is MainLiftId {
+  return (
+    typeof value === "string" &&
+    (MAIN_LIFT_IDS as readonly string[]).includes(value)
+  );
+}
+
+/** A main lift a template asks for, with the sets it suggests. */
+export interface TemplateLift {
+  id: MainLiftId;
+  sets: number;
+}
+
+/**
  * What a template is, not what role it plays — the active plan decides which
  * templates are required and which are offered as a bonus.
  *
  * "strength" is gym work with muscle groups and set counts.
  * "cardio" is a conditioning slot: it records an activity rather than sets.
+ * "blank" is a scheduled session with nothing prescribed — a light day. It
+ * fills its slot like any other, which is what separates it from "other".
  * "other" is activity outside the plan entirely. It never fills a slot.
  */
-export type TemplateKind = "strength" | "cardio" | "other";
+export type TemplateKind = "strength" | "cardio" | "blank" | "other";
 
 export interface Template {
   id: string;
@@ -59,6 +112,21 @@ export interface Template {
   kind: TemplateKind;
   /** muscle group -> suggested set count */
   sets: Record<MuscleGroup, number>;
+  /**
+   * Main lifts tracked by weight on this template. Only the powerlifting
+   * templates declare any.
+   */
+  lifts?: readonly TemplateLift[];
+  /** Headline copy for a blank sheet. */
+  blankPrompt?: string;
+  /** Fast-path suggestions offered on a blank or cardio sheet. */
+  activities?: readonly string[];
+  /**
+   * A plan this template belongs to and only makes sense inside. "Squat day"
+   * is not a coherent bonus session on the three day routine, so templates
+   * naming a plan are hidden from every other one.
+   */
+  exclusiveTo?: string;
 }
 
 export const DEFAULT_TEMPLATES: readonly Template[] = [
@@ -132,6 +200,67 @@ export const DEFAULT_TEMPLATES: readonly Template[] = [
       balance: 0,
     },
   },
+  // --- powerlifting -------------------------------------------------------
+  // Each lift day is the lift plus the one body part it is paired with, and
+  // nothing else. The split is deliberately narrow: padding a squat day with
+  // glutes, calves and core would put muscles on the sheet the plan never
+  // asked for, and every one of them would then carry a weekly target that
+  // nothing in the routine is programmed to hit.
+  //
+  // The lift's suggested sets are folded into its muscle when the weekly band
+  // is derived, so a completed day lands inside the band rather than looking
+  // like a shortfall.
+  {
+    id: "pl-squat",
+    exclusiveTo: POWERLIFTING_PLAN_ID,
+    name: "Squat day",
+    kind: "strength",
+    lifts: [{ id: "squat", sets: 5 }],
+    sets: { quads: 3 },
+  },
+  {
+    id: "pl-shoulders-arms",
+    exclusiveTo: POWERLIFTING_PLAN_ID,
+    name: "Shoulders and arms",
+    kind: "strength",
+    // "Arms" is biceps and triceps — the two groups the app already counts.
+    sets: { shoulders: 5, biceps: 4, triceps: 4 },
+  },
+  {
+    id: "pl-light",
+    exclusiveTo: POWERLIFTING_PLAN_ID,
+    name: "Light day",
+    kind: "blank",
+    // Nothing prescribed on purpose: a light day is whatever you needed it to
+    // be. Body parts can be added on the sheet if any of it was real work.
+    sets: {},
+    blankPrompt: "Remember, it's a light day.",
+    activities: [
+      "Mobility",
+      "Core",
+      "Easy conditioning",
+      "Stretching",
+      "Walk",
+      "Yoga",
+      "Foam rolling",
+    ],
+  },
+  {
+    id: "pl-deadlift",
+    exclusiveTo: POWERLIFTING_PLAN_ID,
+    name: "Deadlift day",
+    kind: "strength",
+    lifts: [{ id: "deadlift", sets: 4 }],
+    sets: { hamstrings: 3 },
+  },
+  {
+    id: "pl-bench",
+    exclusiveTo: POWERLIFTING_PLAN_ID,
+    name: "Bench day",
+    kind: "strength",
+    lifts: [{ id: "bench", sets: 5 }],
+    sets: { chest: 3 },
+  },
   {
     id: "cardio",
     name: "Cardio",
@@ -190,8 +319,32 @@ export function findTemplate(
   return templates.find((t) => t.id === id) ?? null;
 }
 
+/**
+ * A template's suggested sets with its main lifts folded into their muscles.
+ *
+ * This is the shape the session note ends up in, so it is also the shape the
+ * derived volume band has to be computed from. Using raw `sets` instead would
+ * put the quads band at 3 on squat day while a completed day logs 8.
+ */
+export function templateSetsWithLifts(
+  template: Template,
+): Record<MuscleGroup, number> {
+  const out: Record<MuscleGroup, number> = { ...template.sets };
+  for (const lift of template.lifts ?? []) {
+    const muscle = findMainLift(lift.id)?.muscle;
+    if (!muscle) continue;
+    out[muscle] = (out[muscle] ?? 0) + lift.sets;
+  }
+  return out;
+}
+
+/** Suggested sets for one main lift on this template, or 0 if it has none. */
+export function templateLiftSets(template: Template, id: string): number {
+  return template.lifts?.find((lift) => lift.id === id)?.sets ?? 0;
+}
+
 export function templateTotal(template: Template): number {
-  return sumSets(template.sets);
+  return sumSets(templateSetsWithLifts(template));
 }
 
 export function sumSets(sets: Record<MuscleGroup, number>): number {

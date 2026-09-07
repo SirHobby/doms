@@ -179,6 +179,29 @@ export function weekKeyFor(date: CivilDate, weekStart: WeekDay): string {
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
 
+/**
+ * The exact inverse of weekKeyFor: the first day of the week a key names.
+ *
+ * Needed wherever a stored week key has to be shown to a human — "takes over
+ * Monday 14 September" rather than "takes over week 2026-W37". Null when the
+ * key is malformed, so a hand-edited value cannot produce a bogus date.
+ */
+export function startOfWeekKey(
+  weekKey: string,
+  weekStart: WeekDay,
+): CivilDate | null {
+  const match = /^(\d{4})-W(\d{2})$/.exec(weekKey.trim());
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const week = Number(match[2]);
+  if (week < 1 || week > 53) return null;
+
+  // Mirrors weekKeyFor: week 1 is the week containing January 4th.
+  const firstWeekStart = startOfWeek({ year, month: 1, day: 4 }, weekStart);
+  return addDays(firstWeekStart, (week - 1) * 7);
+}
+
 export function isWeekKey(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-W\d{2}$/.test(value);
 }

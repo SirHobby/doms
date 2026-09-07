@@ -1,5 +1,12 @@
 import { App } from "obsidian";
+import type { WeightUnit } from "../settings/units";
 import { CivilDate, today, WeekDay } from "./dates";
+import {
+  hasLiftHistory,
+  summarizeLifts,
+  type LiftGoals,
+  type LiftSummary,
+} from "./lifts";
 import { SessionStore } from "./session-store";
 import { findPlan, type Plan } from "./plans";
 import { DEFAULT_TEMPLATES, Template } from "./templates";
@@ -10,6 +17,8 @@ export interface DataConfig {
   root: string;
   weekStart: WeekDay;
   planId: string;
+  weightUnit: WeightUnit;
+  liftGoals: LiftGoals;
 }
 
 /**
@@ -36,6 +45,11 @@ export class DomsData {
 
   get plan(): Plan {
     return findPlan(this.config().planId);
+  }
+
+  /** The unit new lift weights are written in. */
+  get weightUnit(): WeightUnit {
+    return this.config().weightUnit;
   }
 
   private get options() {
@@ -81,5 +95,18 @@ export class DomsData {
     const template = this.templates.find((t) => t.id === templateId);
     if (!template) throw new Error(`D.O.M.S: unknown template "${templateId}".`);
     return this.commit({ templateId, sets: { ...template.sets }, date });
+  }
+
+  /** Main lift history across every session, whatever plan logged it. */
+  liftSummaries(): LiftSummary[] {
+    return summarizeLifts(
+      this.sessions(),
+      this.weightUnit,
+      this.config().liftGoals,
+    );
+  }
+
+  hasLifts(): boolean {
+    return hasLiftHistory(this.sessions());
   }
 }

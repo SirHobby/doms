@@ -8,9 +8,10 @@ import {
   weekKeyFor,
   WeekDay,
 } from "./dates";
+import { isWeightUnit, type WeightUnit } from "../settings/units";
 import { contentFolder, ideasFolder, logFolder, rehabFolder, sessionPath } from "./paths";
-import type { MuscleGroup } from "./templates";
-import type { CommitInput, SessionRecord, SlotKind } from "./types";
+import { findMainLift, isMainLiftId, type MuscleGroup } from "./templates";
+import type { CommitInput, LiftSets, SessionRecord, SlotKind } from "./types";
 import { markdownFilesIn } from "./vault-files";
 
 /** Frontmatter as it actually is: string keys, unknown values. */
@@ -19,6 +20,8 @@ type Frontmatter = Record<string, unknown>;
 export interface StoreConfig {
   root: string;
   weekStart: WeekDay;
+  /** Stamped onto notes that record main lift weights. */
+  weightUnit: WeightUnit;
 }
 
 /**
@@ -92,13 +95,23 @@ export class SessionStore {
     const templateId = typeof fm.template === "string" ? fm.template : null;
     if (!templateId) return null;
 
-    const sets = parseSets(fm.sets);
-    if (!sets) return null;
+    // Deliberately permissive: a cardio or light day legitimately has no sets,
+    // and `sets:` with nothing after it is YAML null. Rejecting the note over
+    // that would silently drop a session the user definitely logged — the
+    // session happened whether or not its set list is readable.
+    const sets = parseSets(fm.sets) ?? {};
 
     const slot: SlotKind =
       fm.slot === "bonus" ? "bonus" : fm.slot === "other" ? "other" : "required";
     const activity = typeof fm.activity === "string" ? fm.activity : null;
     const planId = typeof fm.plan === "string" && fm.plan.trim() ? fm.plan.trim() : null;
+    const lifts = parseLifts(fm.lifts);
+    // Notes written before 0.3 carry neither field. Absent is not zero: a
+    // session with no duration recorded is scored on its sets alone.
+    const liftUnit = isWeightUnit(fm.lift_unit)
+      ? fm.lift_unit
+      : this.config().weightUnit;
+    const minutes = parseMinutes(fm.minutes);
 
     // week is denormalized on disk, but a hand-edited or stale value would
     // silently misfile a session, so it is recomputed from the date.
@@ -116,6 +129,9 @@ export class SessionStore {
       sets,
       totalSets: sumValues(sets),
       activity,
+      lifts,
+      liftUnit,
+      minutes,
     };
   }
 
@@ -128,8 +144,14 @@ export class SessionStore {
 
     const date = input.date ?? today();
     const dateIso = formatIsoDate(date);
-    const sets = parseSets(input.sets) ?? {};
+    const lifts = parseLifts(input.lifts);
+    // A main lift's sets are that muscle's volume, so they are folded in here
+    // rather than tracked twice. `lifts` stays alongside as the detail: the
+    // volume readout only ever reads `sets`, so nothing is double counted.
+    const sets = foldLiftsIntoSets(parseSets(input.sets) ?? {}, lifts);
     const total = sumValues(sets);
+    const minutes = parseMinutes(input.minutes);
+    const weightUnit = this.config().weightUnit;
     const weekKey = weekKeyFor(date, this.config().weekStart);
 
     const path = await this.freePath(dateIso);
@@ -156,6 +178,13 @@ export class SessionStore {
       fm.sets = sets;
       fm.total_sets = total;
       if (activity) fm.activity = activity;
+      // Written only when there is something to write, so a note logged
+      // without them stays as short as it always was.
+      if (minutes !== null) fm.minutes = minutes;
+      if (Object.keys(lifts).length > 0) {
+        fm.lifts = lifts;
+        fm.lift_unit = weightUnit;
+      }
     });
 
     // processFrontMatter returns before Obsidian has re-indexed the file, so a
@@ -175,6 +204,9 @@ export class SessionStore {
       sets,
       totalSets: total,
       activity,
+      lifts,
+      liftUnit: weightUnit,
+      minutes,
     };
   }
 
@@ -299,4 +331,54 @@ function sumValues(sets: Record<MuscleGroup, number>): number {
   return total;
 }
 
-export { parseSets, sumValues };
+/**
+ * `lifts: { squat: [135, 135, 225] }`.
+ *
+ * Keys are restricted to the three main lifts, so a hand-edited note cannot
+ * invent a fourth one that the charts would then have to defend against.
+ * Non-positive and non-finite weights are dropped rather than stored as zero.
+ */
+function parseLifts(raw: unknown): LiftSets {
+  const out: LiftSets = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isMainLiftId(key) || !Array.isArray(value)) continue;
+
+    const weights: number[] = [];
+    for (const entry of value) {
+      const weight = typeof entry === "number" ? entry : Number(entry);
+      if (!Number.isFinite(weight) || weight <= 0) continue;
+      // Two decimals is past any plate that exists; it just stops floating
+      // point noise from reaching the note.
+      weights.push(Math.round(weight * 100) / 100);
+    }
+    if (weights.length > 0) out[key] = weights;
+  }
+  return out;
+}
+
+/** Minutes of activity. Null means "not recorded", which is not the same as 0. */
+function parseMinutes(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const value = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  // A day is the ceiling; anything past it is a typo, not a workout.
+  return Math.min(1440, Math.round(value));
+}
+
+/** Adds each lift's sets to the muscle it trains. Never mutates the input. */
+function foldLiftsIntoSets(
+  sets: Record<MuscleGroup, number>,
+  lifts: LiftSets,
+): Record<MuscleGroup, number> {
+  const out: Record<MuscleGroup, number> = { ...sets };
+  for (const [id, weights] of Object.entries(lifts)) {
+    const muscle = findMainLift(id)?.muscle;
+    if (!muscle || weights.length === 0) continue;
+    out[muscle] = (out[muscle] ?? 0) + weights.length;
+  }
+  return out;
+}
+
+export { parseSets, sumValues, parseLifts, parseMinutes, foldLiftsIntoSets };

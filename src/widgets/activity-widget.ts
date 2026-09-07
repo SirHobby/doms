@@ -85,7 +85,10 @@ function renderCalendar(
     const el = days.createDiv({ cls: "doms-widget-cell" });
     el.dataset.level = String(cell.level);
     el.setText(String(cell.date.day));
-    el.setAttribute("aria-label", describe(cell.dateIso, cell.sets, cell.sessions.length));
+    el.setAttribute(
+      "aria-label",
+      describe(cell.dateIso, cell.sets, cell.minutes, cell.sessions.length),
+    );
     if (cell.dateIso === todayIso) el.addClass("is-today");
   }
 }
@@ -100,13 +103,26 @@ function renderDots(
     if (!cell) continue;
     const dot = dots.createDiv({ cls: "doms-widget-dot" });
     dot.dataset.level = String(cell.level);
-    dot.setAttribute("aria-label", describe(cell.dateIso, cell.sets, cell.sessions.length));
+    dot.setAttribute(
+      "aria-label",
+      describe(cell.dateIso, cell.sets, cell.minutes, cell.sessions.length),
+    );
     if (cell.dateIso === todayIso) dot.addClass("is-today");
   }
 }
 
-function describe(dateIso: string, sets: number, sessions: number): string {
+function describe(
+  dateIso: string,
+  sets: number,
+  minutes: number,
+  sessions: number,
+): string {
   if (sessions === 0) return `${dateIso}: rest`;
-  const count = sessions > 1 ? `${sessions} sessions` : "1 session";
-  return sets > 0 ? `${dateIso}: ${count}, ${sets} sets` : `${dateIso}: ${count}`;
+
+  const parts = [sessions > 1 ? `${sessions} sessions` : "1 session"];
+  if (sets > 0) parts.push(`${sets} sets`);
+  // A cardio day has no sets to report, so without this it read as bare.
+  if (minutes > 0) parts.push(`${minutes} min`);
+
+  return `${dateIso}: ${parts.join(", ")}`;
 }

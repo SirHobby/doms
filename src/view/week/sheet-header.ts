@@ -14,6 +14,11 @@ export interface SheetHeaderOptions {
   app: App;
   weekStart: WeekDay;
   onBack: () => void;
+  /**
+   * Fires when the user backdates. A lift card's "last workout" line is
+   * relative to the sheet's date, so it goes stale without this.
+   */
+  onDateChange?: (date: CivilDate) => void;
 }
 
 /**
@@ -69,6 +74,7 @@ export class SheetHeader extends Component {
       onPick: (picked) => {
         this.date = picked;
         this.paint();
+        this.options.onDateChange?.(picked);
       },
     }).open();
   }

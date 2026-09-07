@@ -11,10 +11,13 @@ import { bonusTemplatesFor } from "../../data/plans";
 import {
   CARDIO_ACTIVITIES,
   DEFAULT_ACTIVITIES,
+  DEFAULT_MUSCLE_GROUPS,
   findTemplate,
   OTHER_TEMPLATE_ID,
   type MuscleGroup,
 } from "../../data/templates";
+import { lastLift } from "../../data/lifts";
+import type { LiftSets } from "../../data/types";
 import { orderSlots, suggestNext } from "../../data/suggest";
 import type { SessionRecord, StreakState, WeekState } from "../../data/types";
 import type { AsciiKey } from "../../ui/ascii-fonts";
@@ -22,6 +25,7 @@ import { pickCelebrationImage } from "../../data/celebration-media";
 import { Celebration, type CelebrationTier } from "../../ui/celebration";
 import { UndoToast } from "../../ui/undo-toast";
 import { ActivitySheet } from "../week/activity-sheet";
+import { BlankSheet } from "../week/blank-sheet";
 import { BonusCard } from "../week/bonus-card";
 import { OtherCard } from "../week/other-card";
 import { SessionSheet } from "../week/session-sheet";
@@ -106,8 +110,8 @@ export class WeekTab extends DomsTab {
 
     this.mount(new WeekSummary(body, week, streaks));
 
-    const suggestion = suggestNext(week);
-    for (const slot of orderSlots(week)) {
+    const suggestion = suggestNext(week, data.plan);
+    for (const slot of orderSlots(week, data.plan)) {
       this.mount(
         new SlotCard(body, {
           slot,
@@ -121,6 +125,7 @@ export class WeekTab extends DomsTab {
     this.mount(
       new BonusCard(body, {
         unlocked: week.bonusUnlocked,
+        requiredTotal: week.requiredTotal,
         templates: bonusTemplatesFor(data.plan, data.templates),
         existing: week.bonusSessions,
         onOpen: (templateId) => this.showSheet(templateId),
@@ -145,9 +150,17 @@ export class WeekTab extends DomsTab {
         title: "A different workout",
         activities: DEFAULT_ACTIVITIES,
         commitText: "Log it",
+        // A four hour hike is not a light day either.
+        duration: true,
         ...this.sheetChrome(),
-        onCommit: (activity, note, date) =>
-          this.commit(OTHER_TEMPLATE_ID, {}, note, date, activity),
+        onCommit: (activity, note, date, minutes) =>
+          this.commit({
+            templateId: OTHER_TEMPLATE_ID,
+            note,
+            date,
+            activity,
+            minutes,
+          }),
       }),
     );
   }
@@ -174,38 +187,68 @@ export class WeekTab extends DomsTab {
     }
 
     // A cardio slot has no muscle groups, so steppers would be an empty list.
-    // It picks an activity instead, and still fills its required slot.
+    // It picks an activity and a duration instead, and still fills its slot.
     if (template.kind === "cardio") {
       this.mount(
         new ActivitySheet(body, {
           title: template.name,
-          activities: CARDIO_ACTIVITIES,
+          activities: template.activities ?? CARDIO_ACTIVITIES,
           commitText: "Log it",
+          duration: true,
           ...this.sheetChrome(),
-          onCommit: (activity, note, date) =>
-            this.commit(templateId, {}, note, date, activity),
+          onCommit: (activity, note, date, minutes) =>
+            this.commit({ templateId, note, date, activity, minutes }),
         }),
       );
       return;
     }
 
+    // A light day is scheduled but not prescribed: it fills its slot with
+    // whatever actually happened, starting from nothing.
+    if (template.kind === "blank") {
+      this.mount(
+        new BlankSheet(body, {
+          template,
+          muscles: DEFAULT_MUSCLE_GROUPS,
+          ...this.sheetChrome(),
+          onCommit: (sets, activity, note, date, minutes) =>
+            this.commit({
+              templateId,
+              sets,
+              note,
+              date,
+              activity: activity || undefined,
+              minutes,
+            }),
+        }),
+      );
+      return;
+    }
+
+    const { data } = this.context.plugin;
     this.mount(
       new SessionSheet(body, {
         template,
+        unit: data.weightUnit,
+        // Resolved per call rather than captured, so backdating the sheet
+        // compares against the workout that actually preceded it.
+        lastLift: (liftId, date) => lastLift(data.sessions(), liftId, date),
         ...this.sheetChrome(),
-        onCommit: (sets, note, date) =>
-          this.commit(templateId, sets, note, date),
+        onCommit: (sets, note, date, lifts) =>
+          this.commit({ templateId, sets, note, date, lifts }),
       }),
     );
   }
 
-  private async commit(
-    templateId: string,
-    sets: Record<MuscleGroup, number>,
-    note: string,
-    date: CivilDate,
-    activity?: string,
-  ): Promise<void> {
+  private async commit(input: {
+    templateId: string;
+    sets?: Record<MuscleGroup, number>;
+    lifts?: LiftSets;
+    note: string;
+    date: CivilDate;
+    activity?: string;
+    minutes?: number | null;
+  }): Promise<void> {
     const { data } = this.context.plugin;
 
     // Streak before the write, so an extension can be detected after it.
@@ -213,7 +256,15 @@ export class WeekTab extends DomsTab {
 
     let record: SessionRecord;
     try {
-      record = await data.commit({ templateId, sets, note, date, activity });
+      record = await data.commit({
+        templateId: input.templateId,
+        sets: input.sets ?? {},
+        lifts: input.lifts,
+        note: input.note,
+        date: input.date,
+        activity: input.activity,
+        minutes: input.minutes ?? undefined,
+      });
     } catch (error) {
       this.context.plugin.reportError(error);
       this.showWeek();
@@ -243,6 +294,9 @@ export class WeekTab extends DomsTab {
       detail = `${streaks.current} weeks running.`;
     } else if (week.complete) {
       tier = "week";
+      // The bar is whatever the chosen routine asks for, which is not always
+      // three — saying "three for three" on a seven day plan is just wrong.
+      detail = `${week.requiredTotal} of ${week.requiredTotal}.`;
     }
 
     const { plugin } = this.context;
@@ -259,7 +313,15 @@ export class WeekTab extends DomsTab {
   private offerUndo(record: SessionRecord): void {
     const { plugin } = this.context;
 
-    const what = record.activity ?? `${record.totalSets} sets`;
+    // A cardio session has no sets to report, so its duration is the only
+    // honest thing to say about it.
+    const what =
+      record.activity ??
+      (record.totalSets > 0
+        ? `${record.totalSets} sets`
+        : record.minutes
+          ? `${record.minutes} min`
+          : "your session");
     // A backdated session may land in a week the view is not showing, so the
     // toast is the only place that can say where it went.
     const when = isSameDate(record.date, today())

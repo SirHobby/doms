@@ -5,6 +5,8 @@ import type { SessionRecord } from "../../data/types";
 
 export interface BonusCardOptions {
   unlocked: boolean;
+  /** How many slots the active plan asks for. Not always three. */
+  requiredTotal: number;
   templates: readonly Template[];
   /** Bonus sessions already logged this week. */
   existing: readonly SessionRecord[];
@@ -53,8 +55,26 @@ export class BonusCard extends Component {
     card.createSpan({ cls: "doms-bonus-title", text: "Bonus session" });
     card.createSpan({
       cls: "doms-bonus-hint",
-      text: "Unlocks after all three",
+      // The bar is whatever the plan asks for. "All three" was only ever right
+      // on the three day routine.
+      text: `Unlocks after all ${this.options.requiredTotal}`,
     });
+  }
+
+  /**
+   * Names what is actually on offer rather than assuming push/pull/legs, since
+   * the bonus list is whatever gym work the active plan does not already ask
+   * for — which on the powerlifting split is a different set entirely.
+   */
+  private hint(): string {
+    const names = this.options.templates.map((t) => t.name);
+    if (names.length === 0) return "Anything extra";
+    if (names.length <= 3) {
+      return names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+    }
+    return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
   }
 
   private renderUnlocked(root: HTMLElement): void {
@@ -62,7 +82,7 @@ export class BonusCard extends Component {
     card.type = "button";
     card.setAttribute("aria-expanded", "false");
     card.createSpan({ cls: "doms-bonus-title", text: "Bonus session" });
-    card.createSpan({ cls: "doms-bonus-hint", text: "Push, pull or legs" });
+    card.createSpan({ cls: "doms-bonus-hint", text: this.hint() });
 
     this.registerDomEvent(card, "click", () => {
       card.setAttribute("aria-expanded", "true");

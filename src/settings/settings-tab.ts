@@ -1,13 +1,24 @@
 import { App, Notice, PluginSettingTab, Setting } from "obsidian";
 import type DomsPlugin from "../main";
-import { DAY_NAMES, isWeekDay } from "../data/dates";
+import {
+  addDays,
+  DAY_NAMES,
+  formatIsoDate,
+  formatLongDate,
+  isWeekDay,
+  startOfWeek,
+  startOfWeekKey,
+  today,
+  weekKeyFor,
+} from "../data/dates";
 import { DEFAULT_ROOT_FOLDER, normalizeRoot } from "../data/paths";
-import { findPlan, PLANS, type Plan } from "../data/plans";
-import { findTemplate } from "../data/templates";
+import { findPlan, planTracksLifts, PLANS, type Plan } from "../data/plans";
+import { findTemplate, MAIN_LIFTS } from "../data/templates";
 import { celebrationImages } from "../data/celebration-media";
 import { exportQuoteBank, QUOTES_FILENAME } from "../data/quote-store";
 import { seedStarterContent } from "../data/seed-content";
 import { ConfirmModal } from "../ui/confirm-modal";
+import { PlanSwitchModal } from "../ui/plan-switch-modal";
 import {
   ACCENT_LABELS,
   ACCENT_PRESETS,
@@ -17,6 +28,7 @@ import {
   TITLE_SIZE_LABELS,
   TitleSize,
 } from "./types";
+import { isWeightUnit, WEIGHT_UNIT_LABELS, WEIGHT_UNITS } from "./units";
 
 export class DomsSettingTab extends PluginSettingTab {
   constructor(
@@ -29,11 +41,23 @@ export class DomsSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
+    // This tab renders inside Obsidian's own settings modal, outside
+    // .doms-view, so a couple of custom rows below tag it here purely to pick
+    // up the --doms-* tokens (same reasoning as MotivationModal).
+    containerEl.addClass("doms-view");
 
     this.renderPlan(containerEl);
     this.renderAppearance(containerEl);
     this.renderCelebration(containerEl);
     this.renderStorage(containerEl);
+
+    // Obsidian can sit open across a week boundary with only Settings ever
+    // touched — resolvePendingPlan otherwise only runs when the view itself
+    // builds, which would leave a switch shown as "pending" after it was
+    // actually due. Redraw once if opening this tab is what surfaces that.
+    void this.plugin.resolvePendingPlan().then((changed) => {
+      if (changed) this.display();
+    });
   }
 
   private renderPlan(containerEl: HTMLElement): void {
@@ -48,15 +72,13 @@ export class DomsSettingTab extends PluginSettingTab {
         for (const option of PLANS) dropdown.addOption(option.id, option.name);
         dropdown
           .setValue(plan.id)
-          .onChange(async (value) => {
-            const previous = this.plugin.settings.planId;
-            this.plugin.settings.planId = value;
-            await this.plugin.saveSettings();
-            this.offerPlanStamp(previous);
-            // The description and slot count both change, so redraw.
-            this.display();
+          .onChange((value) => {
+            if (value === plan.id) return;
+            this.confirmPlanSwitch(plan, findPlan(value));
           });
       });
+
+    this.renderPendingSwitch(containerEl);
 
     new Setting(containerEl)
       .setName("Week start day")
@@ -75,6 +97,180 @@ export class DomsSettingTab extends PluginSettingTab {
             this.plugin.settings.weekStart = day;
             await this.plugin.saveSettings();
             this.offerWeekKeyRepair();
+          });
+      });
+
+    this.renderWeightUnit(containerEl);
+    this.renderLiftGoals(containerEl);
+  }
+
+  /**
+   * A bare dropdown gives no warning that a switch can re-lay a week already
+   * in progress under the new routine's slots (build contract §3, gap 1). So
+   * the actual write is routed through PlanSwitchModal instead of happening on
+   * change; the dropdown itself is redrawn either way by `this.display()`.
+   */
+  private confirmPlanSwitch(from: Plan, to: Plan): void {
+    const date = today();
+    const weekStart = this.plugin.settings.weekStart;
+    // Computed against the plan still in force — this.plugin.settings.planId
+    // has not been written yet — so this is exactly "what the outgoing
+    // routine sees as done this week."
+    const week = this.plugin.data.weekState(date);
+    const sessionsThisWeek =
+      week.slots.filter((slot) => slot.done).length + week.bonusSessions.length;
+
+    const nextWeekStart = addDays(startOfWeek(date, weekStart), 7);
+    const nextWeekKey = weekKeyFor(nextWeekStart, weekStart);
+
+    new PlanSwitchModal(this.app, {
+      from,
+      to,
+      sessionsThisWeek,
+      totalSessions: this.plugin.data.sessions().length,
+      nextWeekStartIso: formatIsoDate(nextWeekStart),
+      nextWeekKey,
+      onSwitchNow: async () => {
+        this.plugin.settings.planId = to.id;
+        this.plugin.settings.pendingPlanId = null;
+        this.plugin.settings.pendingPlanFrom = null;
+        await this.plugin.saveSettings();
+        this.offerPlanStamp(from.id);
+        this.display();
+      },
+      onStartNextWeek: async () => {
+        this.plugin.settings.pendingPlanId = to.id;
+        this.plugin.settings.pendingPlanFrom = nextWeekKey;
+        await this.plugin.saveSettings();
+        this.display();
+      },
+      onCancel: () => {
+        // Nothing was written; redrawing is just the simplest way to put the
+        // dropdown back to what it actually is.
+        this.display();
+      },
+    }).open();
+  }
+
+  /**
+   * A pending switch the user cannot see or undo is worse than no feature, so
+   * it gets its own line under the dropdown for as long as it is scheduled.
+   */
+  private renderPendingSwitch(containerEl: HTMLElement): void {
+    const { pendingPlanId, pendingPlanFrom } = this.plugin.settings;
+    if (!pendingPlanId || !pendingPlanFrom) return;
+
+    const current = findPlan(this.plugin.settings.planId);
+    const pending = findPlan(pendingPlanId);
+
+    const row = containerEl.createDiv({ cls: "doms-settings-pending" });
+    // A date, not a week key: this row exists to settle a nerve, and
+    // "2026-W37" is the vault's vocabulary rather than the reader's.
+    const start = startOfWeekKey(pendingPlanFrom, this.plugin.settings.weekStart);
+    const when = start ? formatLongDate(start) : `week ${pendingPlanFrom}`;
+
+    row.createSpan({
+      cls: "doms-settings-pending-text",
+      text: `${current.name} finishes out the week in progress. ${pending.name} takes over on ${when}.`,
+    });
+
+    const cancel = row.createEl("button", {
+      cls: "doms-settings-pending-cancel",
+      text: "Cancel switch",
+    });
+    cancel.type = "button";
+    cancel.addEventListener("click", async () => {
+      this.plugin.settings.pendingPlanId = null;
+      this.plugin.settings.pendingPlanFrom = null;
+      await this.plugin.saveSettings();
+      this.display();
+    });
+  }
+
+  /**
+   * Weight tracking only exists for the three main lifts, and only on a plan
+   * that declares them (spec: main lift tracking) — but someone who has since
+   * switched away from such a plan still has lift history to read in the unit
+   * of their choice, so the setting has to stay reachable for them too.
+   */
+  /**
+   * A target bar weight per main lift, which is what turns the PR on the Stats
+   * tab from a record into a distance. Optional by design: the app does not
+   * invent a goal on the user's behalf, and an empty field means no goal.
+   */
+  private renderLiftGoals(containerEl: HTMLElement): void {
+    if (!this.liftsRelevant()) return;
+    const unit = this.plugin.settings.weightUnit;
+
+    for (const lift of MAIN_LIFTS) {
+      const current = this.plugin.settings.liftGoals[lift.id];
+
+      new Setting(containerEl)
+        .setName(`${lift.name} goal`)
+        .setDesc(
+          `The weight you are working toward, in ${unit}. Leave it empty for no goal.`,
+        )
+        .addText((text) =>
+          text
+            .setPlaceholder("—")
+            .setValue(current ? String(current) : "")
+            .onChange(async (value) => {
+              const trimmed = value.trim();
+              const parsed = Number(trimmed);
+              const goals = { ...this.plugin.settings.liftGoals };
+
+              // An empty or unusable field clears the goal rather than storing
+              // a zero, so "no goal" has one representation everywhere.
+              if (trimmed === "" || !Number.isFinite(parsed) || parsed <= 0) {
+                delete goals[lift.id];
+              } else {
+                goals[lift.id] = Math.round(parsed * 100) / 100;
+              }
+
+              this.plugin.settings.liftGoals = goals;
+              await this.plugin.saveSettings();
+            }),
+        );
+    }
+  }
+
+  /**
+   * Whether lift settings are worth showing at all: the routine in force tracks
+   * lifts, one is scheduled that does, or there is history from a routine that
+   * used to. The last case matters — switching away from powerlifting must not
+   * strand the settings that make old lift data readable.
+   */
+  private liftsRelevant(): boolean {
+    const templates = this.plugin.data.templates;
+    const pending = this.plugin.settings.pendingPlanId
+      ? findPlan(this.plugin.settings.pendingPlanId)
+      : null;
+
+    return (
+      planTracksLifts(findPlan(this.plugin.settings.planId), templates) ||
+      (pending !== null && planTracksLifts(pending, templates)) ||
+      this.plugin.data.hasLifts()
+    );
+  }
+
+  private renderWeightUnit(containerEl: HTMLElement): void {
+    if (!this.liftsRelevant()) return;
+
+    new Setting(containerEl)
+      .setName("Weight unit")
+      .setDesc(
+        "Applies to lifts you log from here on. Every session note stamps the unit it was written in, so lifts you already logged keep reading in whatever unit that was — changing this never reinterprets an old number.",
+      )
+      .addDropdown((dropdown) => {
+        for (const unit of WEIGHT_UNITS) {
+          dropdown.addOption(unit, WEIGHT_UNIT_LABELS[unit]);
+        }
+        dropdown
+          .setValue(this.plugin.settings.weightUnit)
+          .onChange(async (value) => {
+            if (!isWeightUnit(value)) return;
+            this.plugin.settings.weightUnit = value;
+            await this.plugin.saveSettings();
           });
       });
   }
@@ -134,6 +330,14 @@ export class DomsSettingTab extends PluginSettingTab {
     frag.appendText(
       "Each session records the routine you were following, so switching later leaves past weeks judged by what you actually did.",
     );
+
+    if (planTracksLifts(plan, this.plugin.data.templates)) {
+      frag.createEl("br");
+      frag.appendText(
+        "Squat, bench and deadlift are also tracked by weight on this plan — the only one that does. Everything else still reads as sets per muscle group.",
+      );
+    }
+
     return frag;
   }
 

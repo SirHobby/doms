@@ -134,7 +134,12 @@ export function registerWidgets(plugin: DomsPlugin): void {
   );
   plugin.registerMarkdownCodeBlockProcessor(
     "doms-log",
-    block(quickLogOptions, (el, p, o) => new QuickLogBlock(el, p, o)),
+    block(
+      // Templates are passed in so a bare template id works in a code block
+      // even when it has no friendly alias.
+      (source) => quickLogOptions(source, plugin.data.templates),
+      (el, p, o) => new QuickLogBlock(el, p, o),
+    ),
   );
 
   registerInsertCommands(plugin);

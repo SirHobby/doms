@@ -1,5 +1,6 @@
 import { Component, type App } from "obsidian";
 import { today, type CivilDate, type WeekDay } from "../../data/dates";
+import { DurationPicker } from "./duration-picker";
 import { SheetHeader } from "./sheet-header";
 
 export interface ActivitySheetOptions {
@@ -12,8 +13,18 @@ export interface ActivitySheetOptions {
   /** For the date picker the header opens. */
   app: App;
   weekStart: WeekDay;
+  /**
+   * Offer a duration control. A session with no sets is otherwise scored as the
+   * lightest possible day whether it was ten minutes or four hours.
+   */
+  duration?: boolean;
   onBack: () => void;
-  onCommit: (activity: string, note: string, date: CivilDate) => Promise<void>;
+  onCommit: (
+    activity: string,
+    note: string,
+    date: CivilDate,
+    minutes: number | null,
+  ) => Promise<void>;
 }
 
 /**
@@ -29,6 +40,7 @@ export class ActivitySheet extends Component {
   private noteEl: HTMLTextAreaElement | null = null;
   private commitEl: HTMLButtonElement | null = null;
   private header: SheetHeader | null = null;
+  private duration: DurationPicker | null = null;
   private chips = new Map<string, HTMLButtonElement>();
   private committing = false;
 
@@ -46,6 +58,7 @@ export class ActivitySheet extends Component {
     this.renderHeader(root);
     this.renderChips(root);
     this.renderCustom(root);
+    this.renderDuration(root);
     this.renderNote(root);
     this.renderActions(root);
     this.paint();
@@ -102,6 +115,16 @@ export class ActivitySheet extends Component {
     });
   }
 
+  private renderDuration(root: HTMLElement): void {
+    // Optional everywhere: skip the control entirely rather than mount one
+    // that always reads null, so a plain workout looks exactly as it did
+    // before this existed.
+    if (!this.options.duration) return;
+
+    this.duration = new DurationPicker(root, {});
+    this.addChild(this.duration);
+  }
+
   private renderNote(root: HTMLElement): void {
     this.noteEl = root.createEl("textarea", {
       cls: "doms-sheet-textarea",
@@ -136,6 +159,7 @@ export class ActivitySheet extends Component {
           activity,
           this.noteEl?.value.trim() ?? "",
           this.header?.value ?? today(),
+          this.duration?.value ?? null,
         );
       } finally {
         this.committing = false;

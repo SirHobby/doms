@@ -17,8 +17,10 @@ const MESSAGES: Record<CelebrationTier, readonly string[]> = {
     "Logged. Nice work.",
     "Consistency beats intensity.",
   ],
+  // No counts in here: the bar is whatever the chosen routine asks for, and
+  // the caller passes the numbers in as `detail`.
   week: [
-    "Three for three. Week complete!",
+    "Week complete!",
     "That's the bar cleared.",
     "Full week. Take the win.",
   ],

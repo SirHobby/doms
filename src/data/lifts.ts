@@ -1,0 +1,242 @@
+import { formatWeight, type WeightUnit } from "../settings/units";
+import { compareDates, formatShortDate, type CivilDate } from "./dates";
+import { findMainLift, MAIN_LIFTS, type MainLiftId } from "./templates";
+import type { SessionRecord } from "./types";
+
+/**
+ * Reading and summarising main lift history.
+ *
+ * Pure functions over the session list, exactly like week-state and stats: the
+ * vault is the database, so there is no lift index to keep in step.
+ */
+
+/** Consecutive sets at the same weight, collapsed. */
+export interface LiftGroup {
+  weight: number;
+  count: number;
+}
+
+export interface LiftEntry {
+  date: CivilDate;
+  dateIso: string;
+  /** One weight per set, in the order they were done. */
+  weights: number[];
+  /** Heaviest single set. The number a lifter actually cares about. */
+  topSet: number;
+  /** Sum of the weights. A crude but honest measure of the day's work. */
+  volume: number;
+  sets: number;
+  unit: WeightUnit;
+}
+
+/**
+ * Runs of equal weight, so five sets read as "2 x 135, 3 x 185" rather than as
+ * five separate numbers. Consecutive runs only — a 135/185/135 ramp back down
+ * stays three groups, because that is what happened.
+ */
+export function groupSets(weights: readonly number[]): LiftGroup[] {
+  const groups: LiftGroup[] = [];
+  for (const weight of weights) {
+    const last = groups[groups.length - 1];
+    if (last && last.weight === weight) last.count++;
+    else groups.push({ weight, count: 1 });
+  }
+  return groups;
+}
+
+/** "2 x 145 lb, 2 x 225 lb" — the line shown above a lift card. */
+export function formatLiftSets(
+  weights: readonly number[],
+  unit: WeightUnit,
+): string {
+  return groupSets(weights)
+    .map((group) =>
+      group.count > 1
+        ? `${group.count} x ${formatWeight(group.weight, unit)}`
+        : formatWeight(group.weight, unit),
+    )
+    .join(", ");
+}
+
+function toEntry(session: SessionRecord, weights: number[]): LiftEntry {
+  let volume = 0;
+  let topSet = 0;
+  for (const weight of weights) {
+    volume += weight;
+    if (weight > topSet) topSet = weight;
+  }
+  return {
+    date: session.date,
+    dateIso: session.dateIso,
+    weights,
+    topSet,
+    volume,
+    sets: weights.length,
+    unit: session.liftUnit,
+  };
+}
+
+/**
+ * Every session that logged this lift, oldest first. Two sessions on one day
+ * stay separate entries — they were two trips to the gym.
+ */
+export function liftHistory(
+  sessions: readonly SessionRecord[],
+  liftId: string,
+): LiftEntry[] {
+  const entries: LiftEntry[] = [];
+  for (const session of sessions) {
+    const weights = session.lifts[liftId];
+    if (!weights || weights.length === 0) continue;
+    entries.push(toEntry(session, [...weights]));
+  }
+  return entries.sort(
+    (a, b) => compareDates(a.date, b.date) || a.dateIso.localeCompare(b.dateIso),
+  );
+}
+
+/**
+ * The most recent time this lift was trained, optionally ignoring anything on
+ * or after `before` — which is how a backdated session is compared against the
+ * workout that actually preceded it rather than against a later one.
+ */
+export function lastLift(
+  sessions: readonly SessionRecord[],
+  liftId: string,
+  before?: CivilDate,
+): LiftEntry | null {
+  const history = liftHistory(sessions, liftId);
+  for (let i = history.length - 1; i >= 0; i--) {
+    const entry = history[i];
+    if (before && compareDates(entry.date, before) >= 0) continue;
+    return entry;
+  }
+  return null;
+}
+
+/**
+ * "Last workout, Mon 1 Sep: 2 x 145 lb, 2 x 225 lb" — or null when there is no
+ * history yet, which the card renders as its own line rather than as an empty
+ * one.
+ */
+export function describeLastLift(entry: LiftEntry | null): string | null {
+  if (!entry) return null;
+  return `Last workout, ${formatShortDate(entry.date)}: ${formatLiftSets(entry.weights, entry.unit)}`;
+}
+
+/**
+ * The weight to put in the box for the first set of a new session: whatever
+ * the first set was last time. Lifters ramp from the same place most weeks, so
+ * this is right more often than the top set would be.
+ */
+export function prefillWeight(entry: LiftEntry | null): number | null {
+  return entry?.weights[0] ?? null;
+}
+
+/** A target bar weight per main lift. Absent means no goal has been set. */
+export type LiftGoals = Partial<Record<MainLiftId, number>>;
+
+export interface LiftSummary {
+  id: MainLiftId;
+  name: string;
+  short: string;
+  unit: WeightUnit;
+  entries: LiftEntry[];
+  sessions: number;
+  totalSets: number;
+  /** Heaviest set ever recorded. */
+  best: number;
+  bestDate: CivilDate | null;
+  /** Top set of the most recent session. */
+  latest: number;
+  latestDate: CivilDate | null;
+  /**
+   * Change in top set from the previous session to the latest. Null when there
+   * is nothing to compare against.
+   */
+  change: number | null;
+  /**
+   * Mean weight across every set ever logged, warm-ups included. It answers
+   * "what do I actually spend my time under" rather than "what can I peak at",
+   * which the PR already covers.
+   */
+  averageWeight: number;
+  /** The user's target for this lift, or null if none is set. */
+  goal: number | null;
+  /**
+   * How far the PR is from the goal. Positive means there is still that much
+   * to add; zero or negative means the goal has been reached. Null with no
+   * goal set.
+   */
+  toGoal: number | null;
+}
+
+export function summarizeLift(
+  sessions: readonly SessionRecord[],
+  liftId: MainLiftId,
+  unit: WeightUnit,
+  goal: number | null = null,
+): LiftSummary {
+  const lift = findMainLift(liftId);
+  const entries = liftHistory(sessions, liftId);
+
+  let best = 0;
+  let bestDate: CivilDate | null = null;
+  let totalSets = 0;
+  let totalVolume = 0;
+  for (const entry of entries) {
+    totalSets += entry.sets;
+    totalVolume += entry.volume;
+    if (entry.topSet > best) {
+      best = entry.topSet;
+      bestDate = entry.date;
+    }
+  }
+
+  const latest = entries[entries.length - 1] ?? null;
+  const previous = entries[entries.length - 2] ?? null;
+
+  return {
+    id: liftId,
+    name: lift?.name ?? liftId,
+    short: lift?.short ?? liftId,
+    // A history written in one unit should read in that unit, whatever the
+    // setting says today.
+    unit: latest?.unit ?? unit,
+    entries,
+    sessions: entries.length,
+    totalSets,
+    best,
+    bestDate,
+    latest: latest?.topSet ?? 0,
+    latestDate: latest?.date ?? null,
+    change: latest && previous ? latest.topSet - previous.topSet : null,
+    // One decimal: an average is already an approximation, and a long tail of
+    // digits would imply a precision the bar does not have.
+    averageWeight:
+      totalSets > 0 ? Math.round((totalVolume / totalSets) * 10) / 10 : 0,
+    goal: goal && goal > 0 ? goal : null,
+    toGoal: goal && goal > 0 ? Math.round((goal - best) * 10) / 10 : null,
+  };
+}
+
+/** All three lifts, in the canonical order. Lifts with no history included. */
+export function summarizeLifts(
+  sessions: readonly SessionRecord[],
+  unit: WeightUnit,
+  goals: LiftGoals = {},
+): LiftSummary[] {
+  return MAIN_LIFTS.map((lift) =>
+    summarizeLift(sessions, lift.id, unit, goals[lift.id] ?? null),
+  );
+}
+
+/** True when the vault holds any lift data at all, on any plan. */
+export function hasLiftHistory(sessions: readonly SessionRecord[]): boolean {
+  return sessions.some((session) => {
+    for (const weights of Object.values(session.lifts)) {
+      if (weights.length > 0) return true;
+    }
+    return false;
+  });
+}

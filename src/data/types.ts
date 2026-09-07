@@ -1,6 +1,14 @@
 import type { TFile } from "obsidian";
 import type { CivilDate } from "./dates";
+import type { WeightUnit } from "../settings/units";
 import type { MuscleGroup, TemplateKind } from "./templates";
+
+/**
+ * One weight per set, in the order they were done: `[135, 135, 185]` is two
+ * sets at 135 then one at 185. No reps — sets are the unit this app counts,
+ * and the bar weight is the only extra number a main lift needs.
+ */
+export type LiftSets = Record<string, number[]>;
 
 /** `slot` as written to frontmatter (spec §5). */
 export type SlotKind = "required" | "bonus" | "other";
@@ -30,6 +38,21 @@ export interface SessionRecord {
   totalSets: number;
   /** Only set for "other" sessions, e.g. "Hike". */
   activity: string | null;
+  /**
+   * Weight per set for each main lift. Empty on every session that logged
+   * none, which is all of them outside the powerlifting plan.
+   */
+  lifts: LiftSets;
+  /**
+   * The unit those weights were written in. Stamped per note so changing the
+   * setting later cannot silently reinterpret old numbers.
+   */
+  liftUnit: WeightUnit;
+  /**
+   * How long it took, in minutes. Null when nothing was recorded — which is
+   * every session note written before 0.3.
+   */
+  minutes: number | null;
 }
 
 export interface CommitInput {
@@ -45,6 +68,14 @@ export interface CommitInput {
   date?: CivilDate;
   /** Free form body text, preserved verbatim. */
   note?: string;
+  /**
+   * Weight per set for each main lift. These sets are folded into `sets` under
+   * the lift's muscle at commit, so callers pass accessory work in `sets` and
+   * the lift itself here.
+   */
+  lifts?: LiftSets;
+  /** Minutes of activity. Omitted or 0 records nothing. */
+  minutes?: number;
 }
 
 /** One of the three required slots for a given week. */

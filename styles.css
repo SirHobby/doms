@@ -1740,3 +1740,448 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
     animation-duration: 1200ms;
   }
 }
+
+/* ==========================================================================
+   Duration and light day sheets
+   ========================================================================== */
+
+/* =========================================================================
+   Duration picker (cardio / a different workout / a light day)
+   ========================================================================= */
+
+.doms-view .doms-duration {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doms-view .doms-duration-label {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.doms-view .doms-duration-chips {
+  margin-bottom: 4px;
+}
+
+/* Minutes, not a paragraph — no reason to claim the full row width. */
+.doms-view .doms-duration-custom {
+  max-width: 140px;
+}
+
+/* =========================================================================
+   Muscle picker ("add a body part" on a light day)
+   ========================================================================= */
+
+.doms-view .doms-muscle-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doms-view .doms-muscle-toggle {
+  align-self: flex-start;
+}
+
+.doms-view .doms-muscle-options {
+  margin-bottom: 4px;
+}
+
+/* =========================================================================
+   Light day prompt
+   ========================================================================= */
+
+/* Encouragement, not an instruction: full text color and no border, so it
+   reads nothing like .doms-caution or .doms-disclaimer next door. */
+.doms-view .doms-blank-prompt {
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-medium);
+  line-height: 1.45;
+}
+
+/* ==========================================================================
+   Main lift cards on a logging sheet
+   ========================================================================== */
+
+/* =========================================================================
+   Lift card
+
+   The main-lift sibling of .doms-stepper: same card weight, same minus /
+   count / plus shape, plus a weight control and a history line a stepper has
+   no need for. Rules are self-contained (no dependency on .doms-stepper's
+   selectors) since the card's top-level class differs and descendant rules
+   would not reach across.
+   ========================================================================= */
+
+.doms-view .doms-sheet-lifts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+}
+
+.doms-view .doms-lift {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+}
+
+.doms-view .doms-lift.is-met {
+  border-color: var(--doms-success);
+}
+
+.doms-view .doms-lift-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.doms-view .doms-lift-name {
+  min-width: 0;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.doms-view .doms-lift-goal {
+  flex: 0 0 auto;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.doms-view .doms-lift.is-met .doms-lift-goal {
+  color: var(--doms-success);
+}
+
+/* The one line the whole card exists to answer: what did I lift last time. */
+.doms-view .doms-lift-last {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* No history yet reads quieter still — it is an absence, not a fact. */
+.doms-view .doms-lift-last.is-empty {
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.doms-view .doms-lift-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.doms-view .doms-lift-chip {
+  min-height: var(--doms-touch);
+  padding: 0 14px;
+  border: 1px solid var(--doms-border);
+  border-radius: calc(var(--doms-touch) / 2);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The set the weight control is bound to right now. */
+.doms-view .doms-lift-chip.is-active {
+  border-color: var(--doms-accent);
+  color: var(--doms-accent);
+  font-weight: var(--font-semibold);
+}
+
+.doms-view .doms-lift-chip:focus-visible {
+  outline: 2px solid var(--doms-accent);
+  outline-offset: 2px;
+}
+
+/* --- weight control -------------------------------------------------------
+   Minus and plus fill the width exactly like a Stepper's, so the two rows
+   read as one family; the input and unit sit fixed-width between them.
+   ------------------------------------------------------------------------ */
+
+.doms-view .doms-lift-weight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doms-view .doms-lift-weight-button {
+  flex: 1 1 0;
+  min-width: var(--doms-touch);
+  height: var(--doms-touch);
+  padding: 0;
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--doms-accent);
+  font-size: var(--font-ui-large);
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.doms-view .doms-lift-weight-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.doms-view .doms-lift-weight-input {
+  flex: 0 1 7ch;
+  min-width: 0;
+  height: var(--doms-touch);
+  padding: 0 4px;
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+  color: var(--doms-text);
+  font-family: inherit;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.doms-view .doms-lift-weight-unit {
+  flex: 0 0 auto;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* --- set control ------------------------------------------------------
+   Identical shape to a Stepper's controls row: minus, count, plus.
+   ------------------------------------------------------------------------ */
+
+.doms-view .doms-lift-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doms-view .doms-lift-set-button {
+  flex: 1 1 0;
+  min-width: var(--doms-touch);
+  height: var(--doms-touch);
+  padding: 0;
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--doms-accent);
+  font-size: var(--font-ui-large);
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.doms-view .doms-lift-set-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.doms-view .doms-lift-set-count {
+  min-width: 2.5ch;
+  color: var(--doms-text);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.doms-view .doms-lift.is-met .doms-lift-set-count {
+  color: var(--doms-success);
+}
+
+/* Before the first set is added there is nothing to show. Collapse the row
+   rather than leaving a gap that reads as a missing chip. */
+.doms-view .doms-lift-sets.is-empty {
+  display: none;
+}
+
+/* ==========================================================================
+   Main lift charts on the Stats tab
+   ========================================================================== */
+
+/* =========================================================================
+   Main lifts (Stats tab)
+   ========================================================================= */
+
+.doms-view .doms-lifts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+}
+
+.doms-view .doms-lift-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--doms-pad);
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+}
+
+.doms-view .doms-lift-summary-name {
+  margin: 0;
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+}
+
+/* --- chart ---------------------------------------------------------------- */
+
+.doms-view .doms-lift-chart {
+  /* The chart measures this box and draws in real pixels, so it fills the card
+     at a fixed height instead of growing taller as the pane gets wider. */
+  width: 100%;
+}
+
+.doms-view .doms-lift-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.doms-view .doms-lift-area {
+  fill: var(--doms-accent);
+  fill-opacity: 0.12;
+  stroke: none;
+}
+
+.doms-view .doms-lift-line {
+  fill: none;
+  stroke: var(--doms-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.doms-view .doms-lift-point {
+  fill: var(--doms-bg);
+  stroke: var(--doms-accent);
+  stroke-width: 1.5;
+}
+
+/* The all-time best stands out on its own, positive terms — this is the one
+   point on the chart worth celebrating, never the ones either side of it. */
+.doms-view .doms-lift-point-best {
+  fill: var(--doms-success);
+  stroke: var(--doms-success);
+}
+
+.doms-view .doms-lift-axis-label {
+  fill: var(--doms-muted);
+  font-size: 9px;
+}
+
+/* --- numbers below the chart ----------------------------------------------- */
+
+.doms-view .doms-lift-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.doms-view .doms-lift-stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.doms-view .doms-lift-stat-value {
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.doms-view .doms-lift-stat-label {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* A gain reads as a quiet win; a drop is not a failure, so it stays the same
+   muted colour as the rest of the card rather than turning to a warning. */
+.doms-view .doms-lift-change-up {
+  color: var(--doms-success);
+}
+
+.doms-view .doms-lift-change-down,
+.doms-view .doms-lift-change-none {
+  color: var(--doms-muted);
+}
+
+/* ==========================================================================
+   Plan switch modal and settings rows
+   ========================================================================== */
+
+/* =========================================================================
+   Plan switch modal
+   ========================================================================= */
+
+.doms-plan-switch .doms-plan-switch-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+  margin-top: var(--doms-gap);
+}
+
+/* The least committal way out sits last and reads as plain text, not a
+   third button competing with the two real choices above it. */
+.doms-plan-switch .doms-plan-switch-cancel {
+  border-color: transparent;
+  color: var(--doms-muted);
+}
+
+/* =========================================================================
+   Settings tab — pending plan switch
+
+   The settings tab renders in Obsidian's own settings modal, outside
+   .doms-view, so DomsSettingTab tags its containerEl with that class too
+   (same reasoning as the modal above) purely to pick up the --doms-* tokens.
+   No visual rule here should assume anything more than that one class.
+   ========================================================================= */
+
+/* Sits under the routine dropdown while a switch is scheduled. A pending
+   change the user cannot see or undo is worse than no feature. */
+.doms-view .doms-settings-pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--doms-gap);
+  margin: 4px 0 18px;
+  padding: 10px var(--doms-pad);
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-settings-pending-text {
+  color: var(--doms-text);
+}
+
+.doms-view .doms-settings-pending-cancel {
+  flex-shrink: 0;
+  color: var(--doms-muted);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+  min-height: var(--doms-touch);
+}

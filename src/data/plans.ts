@@ -1,4 +1,8 @@
-import { findTemplate, type Template } from "./templates";
+import {
+  findTemplate,
+  POWERLIFTING_PLAN_ID as PL_ID,
+  type Template,
+} from "./templates";
 
 /**
  * A plan is an ordered list of required slots for the week.
@@ -15,9 +19,17 @@ export interface Plan {
   description: string;
   /** Template ids, in suggested order. Repeats are meaningful. */
   slots: string[];
+  /**
+   * The slot to surface when the week is running out — the one that salvages a
+   * week rather than the one that is next in line. Full body on the three day
+   * plan, a light day on powerlifting. Omitted where nothing fits.
+   */
+  catchUpTemplateId?: string;
 }
 
 export const DEFAULT_PLAN_ID = "three-day";
+
+export const POWERLIFTING_PLAN_ID = PL_ID;
 
 export const PLANS: readonly Plan[] = [
   {
@@ -26,6 +38,7 @@ export const PLANS: readonly Plan[] = [
     description:
       "Upper, lower, full body. Three sessions is the whole bar; anything else is a bonus.",
     slots: ["upper", "lower", "full"],
+    catchUpTemplateId: "full",
   },
   {
     id: "upper-lower",
@@ -41,7 +54,31 @@ export const PLANS: readonly Plan[] = [
       "Two full rounds of push, pull and legs, then a cardio day. The most demanding option.",
     slots: ["push", "pull", "legs", "push", "pull", "legs", "cardio"],
   },
+  {
+    id: POWERLIFTING_PLAN_ID,
+    name: "Powerlifting, seven days",
+    description:
+      "Built around the squat, bench and deadlift, with two light days and a cardio day. The only routine that tracks the weight on the bar.",
+    slots: [
+      "pl-squat",
+      "pl-shoulders-arms",
+      "pl-light",
+      "pl-deadlift",
+      "pl-bench",
+      "pl-light",
+      "cardio",
+    ],
+    catchUpTemplateId: "pl-light",
+  },
 ];
+
+/** True when this plan tracks the weight on the bar for its main lifts. */
+export function planTracksLifts(
+  plan: Plan,
+  templates: readonly Template[],
+): boolean {
+  return planTemplates(plan, templates).some((t) => (t.lifts?.length ?? 0) > 0);
+}
 
 export function findPlan(id: string): Plan {
   return PLANS.find((p) => p.id === id) ?? PLANS[0];
@@ -75,6 +112,10 @@ export function bonusTemplatesFor(
   templates: readonly Template[],
 ): Template[] {
   return templates.filter(
-    (t) => t.kind === "strength" && !plan.slots.includes(t.id),
+    (t) =>
+      t.kind === "strength" &&
+      !plan.slots.includes(t.id) &&
+      // A template belonging to another routine is not a bonus, it is noise.
+      (!t.exclusiveTo || t.exclusiveTo === plan.id),
   );
 }

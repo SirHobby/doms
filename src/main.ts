@@ -1,5 +1,6 @@
 import { Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { DOMS_DISPLAY_NAME, DOMS_ICON, VIEW_TYPE_DOMS } from "./constants";
+import { today, weekKeyFor } from "./data/dates";
 import { DomsData } from "./data/doms-data";
 import { DomsSettingTab } from "./settings/settings-tab";
 import { DomsSettings, normalizeSettings } from "./settings/types";
@@ -17,10 +18,13 @@ export default class DomsPlugin extends Plugin {
     root: this.settings.rootFolder,
     weekStart: this.settings.weekStart,
     planId: this.settings.planId,
+    weightUnit: this.settings.weightUnit,
+    liftGoals: this.settings.liftGoals,
   }));
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    await this.resolvePendingPlan();
 
     this.registerView(
       VIEW_TYPE_DOMS,
@@ -80,8 +84,40 @@ export default class DomsPlugin extends Plugin {
     if (view instanceof DomsView) view.quickLog(session);
   }
 
+  /**
+   * Promotes a scheduled routine change once its week has arrived.
+   *
+   * Switching plan mid-week would re-lay the current week under a routine none
+   * of its sessions were logged for, which reads as "0 of 7" on a week that was
+   * going fine. So a switch can be deferred to the next week boundary, and this
+   * is what lands it — on load, and whenever a view is built, since the app may
+   * have been open across midnight on a Sunday.
+   *
+   * Week keys are zero padded `YYYY-Www`, so a plain string compare orders them
+   * correctly, including across a year boundary.
+   */
+  async resolvePendingPlan(): Promise<boolean> {
+    const { pendingPlanId, pendingPlanFrom } = this.settings;
+    if (!pendingPlanId || !pendingPlanFrom) return false;
+
+    const current = weekKeyFor(today(), this.settings.weekStart);
+    if (current < pendingPlanFrom) return false;
+
+    this.settings.planId = pendingPlanId;
+    this.settings.pendingPlanId = null;
+    this.settings.pendingPlanFrom = null;
+    await this.saveData(this.settings);
+    return true;
+  }
+
   /** Opens in the main workspace area, reusing an existing leaf if there is one. */
   async activateView(): Promise<void> {
+    // Obsidian can sit open for days on a phone, so a switch scheduled for
+    // "next Monday" would otherwise wait for a restart to land. Resolving here
+    // covers every entry point — ribbon, command, widget button and the
+    // obsidian://doms URL all arrive through this method.
+    await this.resolvePendingPlan();
+
     const { workspace } = this.app;
 
     const existing = workspace.getLeavesOfType(VIEW_TYPE_DOMS);

@@ -106,12 +106,28 @@ export class DomsView extends ItemView {
     }
     if (!this.panelHost) return;
 
+    // The host holds exactly one panel, so enforce that rather than trusting
+    // every tab's unload chain to detach its own root. A single child whose
+    // onunload throws would otherwise abort the chain before the panel is
+    // removed, and the next tab renders underneath the one that should have
+    // gone — which is precisely what stacking Stats and Week looked like.
+    this.panelHost.empty();
+
     const tab = createTab(id);
     this.addChild(tab);
-    tab.render(this.panelHost, {
-      plugin: this.plugin,
-      viewEl: this.containerEl,
-    });
+    // A throw inside a panel's render used to escape here, so `this.tab` and
+    // the strip update below never ran: the old tab stayed mounted and the
+    // strip kept pointing at the previous tab while a different one was on
+    // screen. A broken panel is a bug worth seeing, but it must not take the
+    // navigation with it.
+    try {
+      tab.render(this.panelHost, {
+        plugin: this.plugin,
+        viewEl: this.containerEl,
+      });
+    } catch (error) {
+      this.plugin.reportError(error);
+    }
     this.tab = tab;
 
     this.strip?.setActive(id);

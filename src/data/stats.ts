@@ -53,6 +53,8 @@ export interface DayCell {
   date: CivilDate;
   dateIso: string;
   sets: number;
+  /** Minutes recorded across the day's sessions. 0 when none carried any. */
+  minutes: number;
   sessions: SessionRecord[];
   /**
    * 0-4. A day with a session always scores at least 1, so "a different
@@ -68,6 +70,35 @@ export function intensityLevel(sets: number): 0 | 1 | 2 | 3 | 4 {
   if (sets <= 12) return 2;
   if (sets <= 18) return 3;
   return 4;
+}
+
+/**
+ * Intensity from time rather than sets.
+ *
+ * Cardio logs no sets, so scoring a day on set count alone painted four hours
+ * on a bike the same faint square as a ten minute walk. Duration is what makes
+ * a conditioning day legible, and the thresholds are the ones people actually
+ * think in: half an hour is light, an hour is a full day.
+ */
+export function durationLevel(minutes: number): 0 | 1 | 2 | 3 | 4 {
+  if (!Number.isFinite(minutes) || minutes <= 0) return 0;
+  if (minutes <= 30) return 1;
+  if (minutes < 45) return 2;
+  if (minutes < 60) return 3;
+  return 4;
+}
+
+/**
+ * A day is as heavy as the heaviest thing in it. Squats in the morning and an
+ * easy walk in the evening is a squat day, not an average of the two.
+ */
+export function dayLevel(sets: number, minutes: number): 0 | 1 | 2 | 3 | 4 {
+  return Math.max(intensityLevel(sets), durationLevel(minutes)) as
+    | 0
+    | 1
+    | 2
+    | 3
+    | 4;
 }
 
 export interface MonthGrid {
@@ -119,7 +150,11 @@ export function buildMonth(
     const daySessions = byDay.get(dateIso) ?? [];
 
     let sets = 0;
-    for (const session of daySessions) sets += session.totalSets;
+    let minutes = 0;
+    for (const session of daySessions) {
+      sets += session.totalSets;
+      minutes += session.minutes ?? 0;
+    }
 
     sessionCount += daySessions.length;
     totalSets += sets;
@@ -128,9 +163,13 @@ export function buildMonth(
       date,
       dateIso,
       sets,
+      minutes,
       sessions: daySessions,
-      // A logged day always shows, even with no sets behind it.
-      level: daySessions.length === 0 ? 0 : (Math.max(1, intensityLevel(sets)) as 1 | 2 | 3 | 4),
+      // A logged day always shows, even with no sets and no duration behind it.
+      level:
+        daySessions.length === 0
+          ? 0
+          : (Math.max(1, dayLevel(sets, minutes)) as 1 | 2 | 3 | 4),
     });
   }
 
