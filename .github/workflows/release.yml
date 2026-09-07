@@ -31,11 +31,7 @@ jobs:
         run: npm ci
 
       - name: Verify
-        run: |
-          npm run typecheck
-          npm run check
-          npm run check:store
-          npm run check:view
+        run: npm run typecheck
 
       - name: Build
         run: npm run build

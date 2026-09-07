@@ -6,3 +6,8 @@ main.js
 test-vault/
 DOMS-SPEC.md
 .claude/
+
+# The spec, the headless check harnesses and the code generators are how the
+# plugin gets built, not what gets shipped. Run them with `bash tools/check.sh`.
+tools/
+tsconfig.tools.json

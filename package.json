@@ -7,11 +7,7 @@
   "scripts": {
     "dev": "node esbuild.config.mjs dev",
     "build": "tsc --noEmit && node esbuild.config.mjs production",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.tools.json",
-    "check": "esbuild tools/check-data.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/doms-check.mjs --alias:obsidian=./tools/obsidian-stub.ts --log-level=error && node node_modules/.cache/doms-check.mjs",
-    "links": "esbuild tools/dump-links.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/doms-links.mjs --alias:obsidian=./tools/obsidian-stub.ts --log-level=error && node node_modules/.cache/doms-links.mjs",
-    "check:store": "esbuild tools/check-store.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/doms-check-store.mjs --alias:obsidian=./tools/obsidian-stub.ts --log-level=error && node node_modules/.cache/doms-check-store.mjs",
-    "check:view": "esbuild tools/check-view.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/doms-check-view.mjs --alias:obsidian=./tools/obsidian-stub.ts --log-level=error && node node_modules/.cache/doms-check-view.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "license": "MIT",
