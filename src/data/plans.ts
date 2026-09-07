@@ -98,17 +98,19 @@ export const PLANS: readonly Plan[] = [
     id: POWERLIFTING_PLAN_ID,
     name: "Powerlifting, seven days",
     description:
-      "Built around the squat, bench and deadlift, with two light days and a cardio day. The only routine that tracks the weight on the bar.",
+      "Push, pull and legs built around the squat, bench and deadlift. Each lift gets a heavy day and a lighter one. The only routine that tracks the weight on the bar.",
+    // Two pushes, two pulls, two leg days and a cardio day. Pull is the same
+    // session twice, exactly as push and legs repeat on the push/pull/legs
+    // routine; the push and leg days differ enough to be their own templates.
     slots: [
-      "pl-squat",
-      "pl-shoulders-arms",
-      "pl-light",
-      "pl-deadlift",
-      "pl-bench",
-      "pl-light",
+      "pl-push-heavy",
+      "pl-pull",
+      "pl-legs-a",
+      "pl-push-moderate",
+      "pl-pull",
       "cardio",
+      "pl-legs-b",
     ],
-    catchUpTemplateId: "pl-light",
   },
 
 ];

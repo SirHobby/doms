@@ -34,7 +34,7 @@ function lift(iso: string, id: string, weights: number[]): SessionRecord {
   return {
     file: { path: `DOMS/log/${iso}-${++n}.md` } as never,
     date, dateIso: iso, weekKey: weekKeyFor(date, 1), storedWeekKey: null,
-    templateId: "pl-squat", planId: "powerlifting", slot: "required",
+    templateId: "pl-legs-a", planId: "powerlifting", slot: "required",
     sets: {}, totalSets: weights.length, activity: null,
     lifts: { [id]: weights }, liftUnit: "lb", minutes: null,
   };
@@ -141,7 +141,7 @@ console.log("\n== degenerate histories still render ==");
 
 console.log("\n== a draft brings the bar weights back with it ==");
 {
-  const bench = findTemplate("pl-bench", DEFAULT_TEMPLATES)!;
+  const push = findTemplate("pl-push-heavy", DEFAULT_TEMPLATES)!;
   const history = [lift("2026-07-31", "bench", [95, 135, 185])];
 
   /** Mounts a bench day, returning the host and whatever the sheet last saved. */
@@ -149,7 +149,7 @@ console.log("\n== a draft brings the bar weights back with it ==");
     const host = root();
     let saved: SessionDraft | null = null;
     const s = new SessionSheet(host as never, {
-      template: bench,
+      template: push,
       app: {} as never,
       weekStart: 1,
       date: parseIsoDate("2026-08-05")!,
@@ -164,10 +164,10 @@ console.log("\n== a draft brings the bar weights back with it ==");
     return { host, saved: () => saved };
   }
 
-  // Walked away three sets in, with two sets of accessory chest counted.
+  // Walked away three sets in, with two sets of accessory triceps counted.
   const resumed: SessionDraft = {
-    ...newDraft("pl-bench", parseIsoDate("2026-08-05")!),
-    sets: { chest: 2 },
+    ...newDraft("pl-push-heavy", parseIsoDate("2026-08-05")!),
+    sets: { triceps: 2 },
     lifts: { bench: [135, 155, 155] },
   };
   const { host, saved } = sheet(resumed);
@@ -178,15 +178,15 @@ console.log("\n== a draft brings the bar weights back with it ==");
   // jumping back to the warmup weight the prefill would have guessed.
   check("the box carries on from the last set", host.findAll("doms-lift-weight-input")[0].value, "155");
   check("the count agrees", host.findAll("doms-lift-set-count")[0].textContent, "3");
-  // chest 2 + three bench sets, against a bench day's folded goal of 8.
-  check("lift sets count toward the total", host.findAll("doms-sheet-total")[0].textContent, "5 of 8 sets");
+  // triceps 2 + three bench sets, against a push day's folded goal of 13.
+  check("lift sets count toward the total", host.findAll("doms-sheet-total")[0].textContent, "5 of 13 sets");
 
   // The other half: editing after a restore has to write the weights back, or
   // the sheet quietly drops them again on the next teardown.
   const add = host.findAll("doms-lift-set-button")[1];
   add.click();
   check("a fourth set is saved", saved()?.lifts, { bench: [135, 155, 155, 155] });
-  check("accessory sets ride along", saved()?.sets, { chest: 2 });
+  check("accessory sets ride along", saved()?.sets, { shoulders: 0, triceps: 2 });
 
   const minus = host.findAll("doms-lift-set-button")[0];
   minus.click();
@@ -199,7 +199,7 @@ console.log("\n== a fresh sheet is untouched by any of that ==");
   const host = root();
   const history = [lift("2026-07-31", "bench", [95, 135, 185])];
   new SessionSheet(host as never, {
-    template: findTemplate("pl-bench", DEFAULT_TEMPLATES)!,
+    template: findTemplate("pl-push-heavy", DEFAULT_TEMPLATES)!,
     app: {} as never,
     weekStart: 1,
     date: parseIsoDate("2026-08-05")!,
@@ -213,7 +213,7 @@ console.log("\n== a fresh sheet is untouched by any of that ==");
   check("nothing logged yet", host.findAll("doms-lift-chip").length, 0);
   // Last workout opened at 95, so this one does too.
   check("prefilled from last workout", host.findAll("doms-lift-weight-input")[0].value, "95");
-  check("one tap still logs the plan", host.findAll("doms-sheet-total")[0].textContent, "0 of 8 sets");
+  check("one tap still logs the plan", host.findAll("doms-sheet-total")[0].textContent, "0 of 13 sets");
 }
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);

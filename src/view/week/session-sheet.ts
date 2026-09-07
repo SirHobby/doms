@@ -116,7 +116,6 @@ export class SessionSheet extends Component {
     this.register(() => root.detach());
 
     this.renderHeader(root);
-    this.renderPrompt(root);
     this.renderLiftCards(root);
 
     const list = root.createDiv({ cls: "doms-sheet-list" });
@@ -151,16 +150,6 @@ export class SessionSheet extends Component {
     this.renderNote(root);
     this.renderActions(root);
     this.paintTotal();
-  }
-
-  /**
-   * A line for a template that prescribes nothing, so an empty sheet reads as
-   * intended rather than as something that failed to load.
-   */
-  private renderPrompt(root: HTMLElement): void {
-    const prompt = this.options.template.blankPrompt;
-    if (!prompt) return;
-    root.createDiv({ cls: "doms-blank-prompt", text: prompt });
   }
 
   /** One card per main lift this template tracks. A no-op on every other day. */

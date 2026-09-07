@@ -33,22 +33,34 @@ const SESSION_ALIASES: Record<string, string> = {
   cardio: "cardio",
   rehab: "rehab",
   other: "other",
-  // Powerlifting. The lift name is what someone would actually type.
-  squat: "pl-squat",
-  "squat day": "pl-squat",
-  bench: "pl-bench",
-  benchpress: "pl-bench",
-  "bench press": "pl-bench",
-  "bench day": "pl-bench",
-  deadlift: "pl-deadlift",
-  deadlifts: "pl-deadlift",
-  "deadlift day": "pl-deadlift",
-  "shoulders and arms": "pl-shoulders-arms",
-  "shoulders + arms": "pl-shoulders-arms",
-  arms: "pl-shoulders-arms",
-  light: "pl-light",
-  "light day": "pl-light",
+  // Powerlifting. Its days are named after the session, but the lift is what
+  // someone actually types, so both reach the day that trains it.
+  //
+  // "push", "pull" and "legs" are deliberately not remapped here: they belong
+  // to the push/pull/legs routine, and a block that silently meant a different
+  // workout depending on the reader's plan would be worse than no alias. The
+  // powerlifting ids work typed verbatim.
+  "heavy push": "pl-push-heavy",
+  "push a": "pl-push-heavy",
+  bench: "pl-push-heavy",
+  benchpress: "pl-push-heavy",
+  "bench press": "pl-push-heavy",
+  "heavy bench": "pl-push-heavy",
+  "moderate push": "pl-push-moderate",
+  "push b": "pl-push-moderate",
+  "moderate bench": "pl-push-moderate",
+  "legs a": "pl-legs-a",
+  squat: "pl-legs-a",
+  squats: "pl-legs-a",
+  "squat day": "pl-legs-a",
+  "legs b": "pl-legs-b",
+  deadlift: "pl-legs-b",
+  deadlifts: "pl-legs-b",
+  "deadlift day": "pl-legs-b",
 };
+
+/** Every alias, for the check that they all still name a real template. */
+export const SESSION_ALIAS_TARGETS = SESSION_ALIASES;
 
 /**
  * A friendly name, or a template id typed verbatim. Falling back to the raw id

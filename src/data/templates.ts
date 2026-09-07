@@ -138,11 +138,6 @@ export interface Template {
    */
   lifts?: readonly TemplateLift[];
   /**
-   * A line shown at the top of the sheet for a template that prescribes
-   * nothing, so an empty sheet reads as intended rather than as a mistake.
-   */
-  blankPrompt?: string;
-  /**
    * A plan this template belongs to and only makes sense inside. "Squat day"
    * is not a coherent bonus session on the three day routine, so templates
    * naming a plan are hidden from every other one.
@@ -235,59 +230,71 @@ export const DEFAULT_TEMPLATES: readonly Template[] = [
     sets: rehabSets(),
   },
   // --- powerlifting -------------------------------------------------------
-  // Each lift day is the lift, the body part it is paired with, and nothing
-  // else beyond that. The list is kept short on purpose: every muscle listed
-  // here carries a weekly target derived from these templates, so a body part
-  // nobody programs becomes a bar nobody can fill.
+  // A push/pull/legs week with the three competition lifts written into it,
+  // rather than a day named after each lift. Bench, squat and deadlift each get
+  // a heavy exposure and a lighter second one, which is what actually drives
+  // strength; the accessory work around them is ordinary push, pull and legs.
   //
-  // Calves are the exception, on both lower body days. Squats and deadlifts
-  // are where calf work actually gets done, and two days of three sets is the
-  // only way the group gets a target at all on this routine.
+  // The list on each day stays short on purpose. Every muscle here carries a
+  // weekly target derived from these templates, so a body part nobody programs
+  // becomes a bar nobody can fill.
   //
-  // The lift's suggested sets are folded into its muscle before anything
-  // downstream sees them, so a completed day lands inside its own band.
+  // A lift's suggested sets are folded into the muscle it trains before
+  // anything downstream sees them, so a completed day lands on its own target.
   {
-    id: "pl-squat",
+    id: "pl-push-heavy",
     exclusiveTo: POWERLIFTING_PLAN_ID,
-    name: "Squat day",
+    name: "Push, heavy bench",
     kind: "strength",
-    lifts: [{ id: "squat", sets: 5 }],
+    lifts: [{ id: "bench", sets: 5 }],
+    sets: { shoulders: 4, triceps: 4 },
+  },
+  {
+    id: "pl-pull",
+    exclusiveTo: POWERLIFTING_PLAN_ID,
+    name: "Pull",
+    kind: "strength",
+    // Rear delts are upper back on the canonical list, which is where traps and
+    // rhomboids live too, so pull day needs no shoulder row of its own.
+    sets: {
+      [UPPER_BACK]: 5,
+      [LATS_LOWER_BACK]: 5,
+      biceps: 4,
+      forearms: 3,
+    },
+  },
+  {
+    id: "pl-legs-a",
+    exclusiveTo: POWERLIFTING_PLAN_ID,
+    name: "Legs A",
+    kind: "strength",
+    // Heavy squat, then RDLs or light speed pulls. Both are logged against the
+    // deadlift, because they are the same bar at a lower intensity and the
+    // weight is worth keeping next to the heavy day's.
+    lifts: [
+      { id: "squat", sets: 5 },
+      { id: "deadlift", sets: 3 },
+    ],
     sets: { quads: 3, calves: 3 },
   },
   {
-    id: "pl-shoulders-arms",
+    id: "pl-push-moderate",
     exclusiveTo: POWERLIFTING_PLAN_ID,
-    name: "Shoulders and arms",
+    name: "Push, moderate bench",
     kind: "strength",
-    // "Arms" is biceps and triceps — the two groups the app already counts.
-    sets: { shoulders: 5, biceps: 4, triceps: 4 },
+    lifts: [{ id: "bench", sets: 4 }],
+    sets: { shoulders: 4, triceps: 4 },
   },
   {
-    id: "pl-light",
+    id: "pl-legs-b",
     exclusiveTo: POWERLIFTING_PLAN_ID,
-    name: "Light day",
+    name: "Legs B",
     kind: "strength",
-    // Empty on purpose, exactly like the custom workout: a light day is
-    // whatever you needed it to be, so the sheet opens with no rows and you
-    // add what you actually did. It still fills its slot like any other day.
-    sets: {},
-    blankPrompt: "Remember, it's a light day.",
-  },
-  {
-    id: "pl-deadlift",
-    exclusiveTo: POWERLIFTING_PLAN_ID,
-    name: "Deadlift day",
-    kind: "strength",
-    lifts: [{ id: "deadlift", sets: 4 }],
+    lifts: [
+      { id: "deadlift", sets: 4 },
+      { id: "squat", sets: 3 },
+    ],
     sets: { hamstrings: 3, calves: 3 },
-  },
-  {
-    id: "pl-bench",
-    exclusiveTo: POWERLIFTING_PLAN_ID,
-    name: "Bench day",
-    kind: "strength",
-    lifts: [{ id: "bench", sets: 5 }],
-    sets: { chest: 3 },
   },
   {
     id: "cardio",

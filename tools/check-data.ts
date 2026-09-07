@@ -312,6 +312,7 @@ console.log("\n== derived volume targets (spec §3) ==");
 
 // --- suggestion / time pressure -------------------------------------------
 import { suggestNext, orderSlots, shouldNudgeCatchUp } from "../src/data/suggest";
+import { resolveSession, SESSION_ALIAS_TARGETS } from "../src/widgets/quick-log-widget";
 console.log("\n== suggested next slot and full body nudge ==");
 {
   // Monday, nothing done: plain next up, no nudge
@@ -892,24 +893,24 @@ console.log("\n== drafts ==");
     // A bench day with three sets on the bar and nothing else counted. Before
     // lifts were part of a draft this looked empty and got swept away, which
     // is exactly the work that cannot be reconstructed later.
-    lifted: { templateId: "pl-bench", dateIso: "2026-08-03", sets: {}, lifts: { bench: [135, 155, 155] }, note: "", activity: "", updatedAt: now },
+    lifted: { templateId: "pl-push-heavy", dateIso: "2026-08-03", sets: {}, lifts: { bench: [135, 155, 155] }, note: "", activity: "", updatedAt: now },
   }, now);
   check("stale and empty drafts are swept on load", Object.keys(swept), ["fresh", "lifted"]);
 
-  const bench = newDraft("pl-bench");
+  const bench = newDraft("pl-push-heavy");
   bench.lifts = { bench: [135, 155, 155] };
   check("lift sets count toward the total", draftTotal(bench), 3);
   check("a lift only draft is worth keeping", isWorthKeeping(bench), true);
-  check("a new draft tracks no lift", newDraft("pl-bench").lifts, {});
+  check("a new draft tracks no lift", newDraft("pl-push-heavy").lifts, {});
 
   const restored = normalizeDrafts({
-    "pl-squat|2026-08-04": {
-      templateId: "pl-squat", dateIso: "2026-08-04",
+    "pl-legs-a|2026-08-04": {
+      templateId: "pl-legs-a", dateIso: "2026-08-04",
       sets: { quads: 2 },
       lifts: { squat: [225, "245", -5, "heavy"], curl: [50] },
       note: "", activity: "", updatedAt: now,
     },
-  })["pl-squat|2026-08-04"];
+  })["pl-legs-a|2026-08-04"];
   check("weights survive a round trip", restored.lifts, { squat: [225, 245] });
   check("accessory sets still survive too", restored.sets, { quads: 2 });
 }
@@ -1012,16 +1013,39 @@ console.log("\n== duration labels ==");
   check("two hours", formatMinutes(120), "2 h");
 }
 
+console.log("\n== every quick log alias names a template that exists ==");
+{
+  // Renaming a template used to leave these pointing at nothing, and the block
+  // degraded to a generic button instead of failing anywhere visible.
+  const dead = Object.entries(SESSION_ALIAS_TARGETS)
+    .filter(([, id]) => id !== "other" && findTemplate(id, DEFAULT_TEMPLATES) === null)
+    .map(([alias, id]) => `${alias} -> ${id}`);
+  check("no alias points at a removed template", dead, []);
+  check("the lift reaches the day that trains it", resolveSession("deadlift", DEFAULT_TEMPLATES), "pl-legs-b");
+  check("so does the session name", resolveSession("Legs A", DEFAULT_TEMPLATES), "pl-legs-a");
+  check("a raw id still works", resolveSession("pl-pull", DEFAULT_TEMPLATES), "pl-pull");
+  // push/pull/legs keep their own meaning rather than being hijacked.
+  check("push is still the push day", resolveSession("push", DEFAULT_TEMPLATES), "push");
+  check("an unknown word resolves to nothing", resolveSession("leg day 7", DEFAULT_TEMPLATES), null);
+}
+
 console.log("\n== the powerlifting plan ==");
 {
   const p = plan_(POWERLIFTING_PLAN_ID);
   check("plan exists", p.id, POWERLIFTING_PLAN_ID);
   check("seven days", p.slots.length, 7);
-  check("slot order", p.slots, ["pl-squat","pl-shoulders-arms","pl-light","pl-deadlift","pl-bench","pl-light","cardio"]);
+  check("slot order", p.slots, ["pl-push-heavy","pl-pull","pl-legs-a","pl-push-moderate","pl-pull","cardio","pl-legs-b"]);
+  // Pull repeats, the way push and legs repeat on push/pull/legs. The two push
+  // days and the two leg days are different sessions, so they are not the same
+  // template twice.
+  check("pull is the only repeated slot", p.slots.filter((id) => id === "pl-pull").length, 2);
   check("tracks lifts", planTracksLifts(p, DEFAULT_TEMPLATES), true);
   check("three day plan does not", planTracksLifts(plan_("three-day"), DEFAULT_TEMPLATES), false);
   check("every slot resolves to a template", p.slots.every((id) => findTemplate(id, DEFAULT_TEMPLATES) !== null), true);
-  check("catch-up slot is the light day", p.catchUpTemplateId, "pl-light");
+  // No catch-up day. There is no session in this week that is lighter than the
+  // rest, so nominating one would be inventing a rest day the routine has not
+  // got. Push/pull/legs has none either, for the same reason.
+  check("no catch-up slot", p.catchUpTemplateId, undefined);
 }
 
 console.log("\n== main lifts ==");
@@ -1032,60 +1056,90 @@ console.log("\n== main lifts ==");
   check("bench is chest volume", MAIN_LIFTS.find((l) => l.id === "bench")!.muscle, "chest");
   check("deadlift is hamstring volume", MAIN_LIFTS.find((l) => l.id === "deadlift")!.muscle, "hamstrings");
 
-  // Only the three lift days declare a lift, and only one each.
+  // Four of the six powerlifting days put a bar in your hands. The leg days
+  // carry two lifts each: a heavy one and a lighter exposure of the other.
   const withLifts = DEFAULT_TEMPLATES.filter((t) => (t.lifts?.length ?? 0) > 0);
-  check("three templates track a lift", withLifts.map((t) => t.id), ["pl-squat","pl-deadlift","pl-bench"]);
-  check("one lift each", withLifts.every((t) => t.lifts!.length === 1), true);
+  check("four templates track a lift", withLifts.map((t) => t.id),
+    ["pl-push-heavy", "pl-legs-a", "pl-push-moderate", "pl-legs-b"]);
+  check("push days carry one lift", withLifts.filter((t) => t.lifts!.length === 1).map((t) => t.id),
+    ["pl-push-heavy", "pl-push-moderate"]);
+  check("legs A is squat then deadlift", findTemplate("pl-legs-a", DEFAULT_TEMPLATES)!.lifts!.map((l) => l.id),
+    ["squat", "deadlift"]);
+  check("legs B is deadlift then squat", findTemplate("pl-legs-b", DEFAULT_TEMPLATES)!.lifts!.map((l) => l.id),
+    ["deadlift", "squat"]);
+  // Each lift gets one heavy exposure and one lighter one across the week.
+  check("bench twice", withLifts.flatMap((t) => t.lifts!).filter((l) => l.id === "bench").map((l) => l.sets), [5, 4]);
+  check("squat twice", withLifts.flatMap((t) => t.lifts!).filter((l) => l.id === "squat").map((l) => l.sets), [5, 3]);
+  check("deadlift twice", withLifts.flatMap((t) => t.lifts!).filter((l) => l.id === "deadlift").map((l) => l.sets), [3, 4]);
 }
 
 console.log("\n== lift sets fold into their muscle ==");
 {
-  const squatDay = findTemplate("pl-squat", DEFAULT_TEMPLATES)!;
-  check("raw sets exclude the lift", squatDay.sets.quads, 3);
-  check("folded sets include it", templateSetsWithLifts(squatDay).quads, 8);
-  // The split is the lift, its paired body part and calves, nothing else: a
-  // squat day must not quietly put glutes or core on the sheet.
-  check("squat day is quads and calves", Object.keys(templateSetsWithLifts(squatDay)), ["quads", "calves"]);
-  check("template total counts the lift", templateTotal(squatDay), 5 + 3 + 3);
+  const legsA = findTemplate("pl-legs-a", DEFAULT_TEMPLATES)!;
+  check("raw sets exclude the lifts", legsA.sets.quads, 3);
+  check("the squat folds into quads", templateSetsWithLifts(legsA).quads, 8);
+  // RDLs and speed pulls are logged against the deadlift, so they land on
+  // hamstrings even though legs A never lists hamstrings itself.
+  check("the light pull folds into hamstrings", templateSetsWithLifts(legsA).hamstrings, 3);
+  check("legs A trains three groups", Object.keys(templateSetsWithLifts(legsA)), ["quads", "calves", "hamstrings"]);
+  check("template total counts both lifts", templateTotal(legsA), 3 + 3 + 5 + 3);
 
-  const bench = findTemplate("pl-bench", DEFAULT_TEMPLATES)!;
-  check("bench folds into chest", templateSetsWithLifts(bench).chest, 8);
-  check("bench day is chest only", Object.keys(templateSetsWithLifts(bench)), ["chest"]);
-  const dl = findTemplate("pl-deadlift", DEFAULT_TEMPLATES)!;
-  check("deadlift folds into hamstrings", templateSetsWithLifts(dl).hamstrings, 7);
-  check("deadlift day is hamstrings and calves", Object.keys(templateSetsWithLifts(dl)), ["hamstrings", "calves"]);
+  const legsB = findTemplate("pl-legs-b", DEFAULT_TEMPLATES)!;
+  check("the heavy pull folds into hamstrings", templateSetsWithLifts(legsB).hamstrings, 7);
+  check("the moderate squat still counts", templateSetsWithLifts(legsB).quads, 3);
+  check("legs B trains three groups", Object.keys(templateSetsWithLifts(legsB)), ["hamstrings", "calves", "quads"]);
 
-  // "Shoulders + arms", where arms is the two groups the app counts.
-  const arms = findTemplate("pl-shoulders-arms", DEFAULT_TEMPLATES)!;
-  check("day 2 is shoulders and arms", Object.keys(arms.sets).sort(), ["biceps", "shoulders", "triceps"]);
-  check("day 2 tracks no lift", arms.lifts, undefined);
-  check("a light day prescribes nothing", Object.keys(findTemplate("pl-light", DEFAULT_TEMPLATES)!.sets), []);
+  const heavy = findTemplate("pl-push-heavy", DEFAULT_TEMPLATES)!;
+  check("bench folds into chest", templateSetsWithLifts(heavy).chest, 5);
+  check("push is bench, shoulders and triceps", Object.keys(templateSetsWithLifts(heavy)), ["shoulders", "triceps", "chest"]);
+  const moderate = findTemplate("pl-push-moderate", DEFAULT_TEMPLATES)!;
+  check("the second bench day is lighter", templateSetsWithLifts(moderate).chest, 4);
+  check("its accessory work is the same", moderate.sets, heavy.sets);
+
+  // Rear delts live in upper back on the canonical list, so pull day has no
+  // shoulder row: the volume is already counted where it belongs.
+  const pull = findTemplate("pl-pull", DEFAULT_TEMPLATES)!;
+  check("pull is back, biceps and forearms", Object.keys(pull.sets).sort(),
+    ["biceps", "forearms", "lats and lower back", "upper back"]);
+  check("pull tracks no lift", pull.lifts, undefined);
+  check("no shoulders on pull day", pull.sets.shoulders, undefined);
 
   // A template with no lifts must be unchanged by the fold.
   const upper = findTemplate("upper", DEFAULT_TEMPLATES)!;
   check("no lifts, no change", templateSetsWithLifts(upper), upper.sets);
 }
 
-console.log("\n== the derived band matches what a completed day logs ==");
+console.log("\n== the weekly targets match what a completed week logs ==");
 {
   const targets = deriveVolumeTargets(plan_(POWERLIFTING_PLAN_ID), DEFAULT_TEMPLATES);
   const by = Object.fromEntries(targets.map((t) => [t.muscle, t]));
-  // squat day quads 8 + light days 0 = 8 for the week
-  check("quads target counts the squat", by.quads.target, 8);
-  check("chest target counts the bench", by.chest.target, 8);
-  check("hamstrings comes from the deadlift day alone", by.hamstrings.target, 7);
-  check("shoulders comes from day 2 alone", by.shoulders.target, 5);
-  // The fold is what makes the target reachable: a completed squat day
-  // commits 8 quad sets, so a perfect week fills the bar exactly.
-  const squatDay = templateSetsWithLifts(findTemplate("pl-squat", DEFAULT_TEMPLATES)!);
-  check("a perfect week fills the quads bar", squatDay.quads, by.quads.target);
-  // Calves are programmed on both lower body days, so they carry a target too.
-  check("calves come from the two lower body days", by.calves.target, 6);
-  // Only what the routine actually programs carries a weekly target. Padding
-  // the lift days further would have given glutes, core and back a bar that
-  // nothing in the plan is built to fill.
+
+  // Each lift gets a heavy day and a lighter one, so each lift's muscle carries
+  // volume from two sessions rather than one.
+  check("chest is both bench days", by.chest.target, 5 + 4);
+  check("quads are the heavy squat plus the moderate one", by.quads.target, 8 + 3);
+  check("hamstrings are the heavy pull plus the RDLs", by.hamstrings.target, 7 + 3);
+
+  // Pull runs twice, exactly as it does on push/pull/legs.
+  check("upper back from two pull days", by["upper back"].target, 10);
+  check("lats from two pull days", by["lats and lower back"].target, 10);
+  check("biceps from two pull days", by.biceps.target, 8);
+  check("forearms from two pull days", by.forearms.target, 6);
+
+  check("shoulders from two push days", by.shoulders.target, 8);
+  check("triceps from two push days", by.triceps.target, 8);
+  check("calves from both leg days", by.calves.target, 6);
+
+  // The fold is what makes a target reachable: a completed legs A commits 8
+  // quad sets, which is most of the week's quad bar on its own.
+  check("a completed day fills its share", templateSetsWithLifts(findTemplate("pl-legs-a", DEFAULT_TEMPLATES)!).quads, 8);
+
+  // Only what the routine actually programs carries a weekly target. Glutes
+  // and core are trained by plenty of people on this split, but nothing here
+  // prescribes them, so neither gets a bar nothing is built to fill.
   check("no target for anything unprogrammed", targets.map((t) => t.muscle).sort(),
-    ["biceps", "calves", "chest", "hamstrings", "quads", "shoulders", "triceps"]);
+    ["biceps", "calves", "chest", "forearms", "hamstrings", "lats and lower back",
+     "quads", "shoulders", "triceps", "upper back"]);
 }
 
 console.log("\n== folding at commit never double counts ==");
@@ -1134,10 +1188,10 @@ console.log("\n== set grouping reads the way a lifter talks ==");
 console.log("\n== lift history ==");
 {
   const sessions = [
-    pl("2026-07-06", "pl-squat", { squat: [135, 135, 225, 225] }),
-    pl("2026-07-08", "pl-bench", { bench: [95, 135, 135] }),
-    pl("2026-07-13", "pl-squat", { squat: [135, 225, 245] }),
-    pl("2026-07-20", "pl-squat", { squat: [135, 225, 235] }),
+    pl("2026-07-06", "pl-legs-a", { squat: [135, 135, 225, 225] }),
+    pl("2026-07-08", "pl-push-heavy", { bench: [95, 135, 135] }),
+    pl("2026-07-13", "pl-legs-a", { squat: [135, 225, 245] }),
+    pl("2026-07-20", "pl-legs-a", { squat: [135, 225, 235] }),
   ];
 
   const squat = liftHistory(sessions, "squat");
@@ -1179,48 +1233,49 @@ console.log("\n== lift history ==");
   check("a three day vault has none", hasLiftHistory([s("2026-07-06", "upper")]), false);
 }
 
-console.log("\n== the light day fills its slot, unlike a different workout ==");
+console.log("\n== the repeated pull day fills both of its slots ==");
 {
-  const light = findTemplate("pl-light", DEFAULT_TEMPLATES)!;
-  // A plain strength day that prescribes nothing, not a kind of its own: it
-  // opens as a blank sheet the way the custom workout does, so it reuses the
-  // same sheet and the same commit path.
-  check("kind", light.kind, "strength");
-  check("nothing prescribed", Object.keys(light.sets).length, 0);
-  check("carries its prompt", light.blankPrompt, "Remember, it's a light day.");
-  check("declares no lift", light.lifts, undefined);
-
-  // Two light days in one week must fill both slots, not one plus a bonus.
+  // Two pull days in one week must fill both slots, not one plus a bonus.
+  // This is the same shape push and legs have on push/pull/legs, and it is the
+  // one thing a routine with a repeated slot can get wrong.
   const sessions = [
-    pl("2026-07-08", "pl-light"),
-    pl("2026-07-11", "pl-light"),
+    pl("2026-07-07", "pl-pull"),
+    pl("2026-07-10", "pl-pull"),
   ];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-11")!, PL);
   check("seven slots", w.requiredTotal, 7);
-  check("both light days filled", w.requiredDone, 2);
-  check("named by occurrence", w.slots.filter((x) => x.templateId === "pl-light").map((x) => x.name), ["Light day 1", "Light day 2"]);
+  check("both pull days filled", w.requiredDone, 2);
+  check("named by occurrence", w.slots.filter((x) => x.templateId === "pl-pull").map((x) => x.name), ["Pull 1", "Pull 2"]);
   check("nothing spilled to bonus", w.bonusSessions.length, 0);
-  check("a light day is not an 'other' session", w.otherSessions.length, 0);
+  check("neither is an 'other' session", w.otherSessions.length, 0);
 }
 
 console.log("\n== a complete powerlifting week ==");
 {
   const sessions = [
-    pl("2026-07-06", "pl-squat", { squat: [135, 225, 225, 245, 245] }),
-    pl("2026-07-07", "pl-shoulders-arms"),
-    pl("2026-07-08", "pl-light"),
-    pl("2026-07-09", "pl-deadlift", { deadlift: [225, 315, 315, 335] }),
-    pl("2026-07-10", "pl-bench", { bench: [135, 135, 185, 185, 195] }),
-    pl("2026-07-11", "pl-light"),
-    cardio("2026-07-12", "Zone 2 cycling", 75),
+    pl("2026-07-06", "pl-push-heavy", { bench: [135, 185, 185, 195, 195] }),
+    pl("2026-07-07", "pl-pull"),
+    pl("2026-07-08", "pl-legs-a", { squat: [135, 225, 245, 245, 255], deadlift: [185, 185, 205] }),
+    pl("2026-07-09", "pl-push-moderate", { bench: [135, 165, 165, 175] }),
+    pl("2026-07-10", "pl-pull"),
+    cardio("2026-07-11", "Zone 2 cycling", 75),
+    pl("2026-07-12", "pl-legs-b", { deadlift: [225, 315, 315, 335], squat: [135, 185, 205] }),
   ];
   const w = deriveWeekState(sessions, parseIsoDate("2026-07-12")!, PL);
   check("7 of 7", [w.requiredDone, w.requiredTotal], [7, 7]);
   check("complete", w.complete, true);
   check("bonus unlocked", w.bonusUnlocked, true);
   check("no strays", w.bonusSessions.length, 0);
-  check("quads volume counts the squat", w.volume.quads, 8);
-  check("chest volume counts the bench", w.volume.chest, 8);
+
+  // A week done as written lands on every derived target, which is the whole
+  // point of deriving them: the routine is the goal, not a number beside it.
+  const targets = deriveVolumeTargets(plan_(POWERLIFTING_PLAN_ID), DEFAULT_TEMPLATES);
+  for (const t of targets) {
+    check(`${t.muscle} hits its target`, w.volume[t.muscle] ?? 0, t.target);
+  }
+  check("both bench days in the chest total", w.volume.chest, 9);
+  check("heavy and moderate squats in the quad total", w.volume.quads, 11);
+  check("the RDLs and the heavy pull in the hamstring total", w.volume.hamstrings, 10);
 
   const st = computeStreaks(sessions, PL, parseIsoDate("2026-07-12")!);
   check("a complete week is a streak of one", st.current, 1);
@@ -1258,7 +1313,7 @@ console.log("\n== migration: switching split leaves history alone ==");
 console.log("\n== powerlifting templates stay inside their plan ==");
 {
   const onThreeDay = bonusTemplatesFor(plan_("three-day"), DEFAULT_TEMPLATES).map((t) => t.id);
-  check("no squat day offered on the three day plan", onThreeDay, ["push","pull","legs","rehab"]);
+  check("no powerlifting day offered on the three day plan", onThreeDay, ["push","pull","legs","rehab"]);
 
   const onPl = bonusTemplatesFor(plan_(POWERLIFTING_PLAN_ID), DEFAULT_TEMPLATES).map((t) => t.id);
   check("ordinary gym work is still a bonus on powerlifting", onPl, ["upper","lower","full","push","pull","legs","rehab"]);
@@ -1267,19 +1322,18 @@ console.log("\n== powerlifting templates stay inside their plan ==");
 
 console.log("\n== the catch-up nudge follows the plan ==");
 {
-  // Friday of a powerlifting week with nothing done.
+  // Powerlifting names no catch-up day. Nothing in its week is lighter than
+  // the rest, so there is no honest session to point a behind user at, and a
+  // nudge toward an arbitrary one would just be picking for them.
   const w = deriveWeekState([], parseIsoDate("2026-07-10")!, PL);
-  check("behind and late", shouldNudgeCatchUp(w, PL.plan), true);
-  check("surfaces the light day", suggestNext(w, PL.plan)!.slot.templateId, "pl-light");
-  check("ordered first", orderSlots(w, PL.plan)[0].templateId, "pl-light");
+  check("behind, but nothing to nudge toward", shouldNudgeCatchUp(w, PL.plan), false);
+  check("the next slot is still the first unfilled one", suggestNext(w, PL.plan)!.slot.templateId, "pl-push-heavy");
 
-  // Four of seven done is not behind.
-  const done = [
-    pl("2026-07-06","pl-squat"), pl("2026-07-07","pl-shoulders-arms"),
-    pl("2026-07-08","pl-light"), pl("2026-07-09","pl-deadlift"),
-  ];
-  const ahead = deriveWeekState(done, parseIsoDate("2026-07-10")!, PL);
-  check("no nudge when on track", shouldNudgeCatchUp(ahead, PL.plan), false);
+  // The three day plan does name one, and that is where a nudge comes from.
+  const tw = deriveWeekState([], parseIsoDate("2026-07-10")!, OPTS);
+  check("three day nudges when behind and late", shouldNudgeCatchUp(tw, OPTS.plan), true);
+  check("surfaces the full body day", suggestNext(tw, OPTS.plan)!.slot.templateId, "full");
+  check("ordered first", orderSlots(tw, OPTS.plan)[0].templateId, "full");
 
   // Plans naming no catch-up template get none.
   const uw = deriveWeekState([], parseIsoDate("2026-07-10")!, UL);
@@ -1357,8 +1411,8 @@ console.log("\n== a week key resolves back to its own first day ==");
 console.log("\n== lift goals and per-lift stat card numbers ==");
 {
   const sessions = [
-    pl("2026-06-15", "pl-bench", { bench: [100, 150, 200] }),
-    pl("2026-06-22", "pl-bench", { bench: [100, 200, 250] }),
+    pl("2026-06-15", "pl-push-heavy", { bench: [100, 150, 200] }),
+    pl("2026-06-22", "pl-push-heavy", { bench: [100, 200, 250] }),
   ];
   // volume 450 + 550 = 1000 across 6 sets
   const none = summarizeLift(sessions, "bench", "lb");

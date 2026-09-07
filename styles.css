@@ -2056,19 +2056,6 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 
 
 
-/* =========================================================================
-   Light day prompt
-   ========================================================================= */
-
-/* Encouragement, not an instruction: full text color and no border, so it
-   reads nothing like .doms-caution or .doms-disclaimer next door. */
-.doms-view .doms-blank-prompt {
-  color: var(--doms-text);
-  font-size: var(--font-ui-medium);
-  font-weight: var(--font-medium);
-  line-height: 1.45;
-}
-
 /* ==========================================================================
    Main lift cards on a logging sheet
    ========================================================================== */

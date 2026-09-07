@@ -186,10 +186,9 @@ async function main() {
   {
     const { store } = makeStore();
     await store.commit({
-      templateId: "pl-bench",
+      templateId: "pl-push-heavy",
       // Accessory work only; the bench sets arrive separately.
-      // Bench day is the lift plus chest, and nothing else.
-      sets: { chest: 3 },
+      sets: { shoulders: 4, triceps: 4 },
       lifts: { bench: [135, 135, 185, 185, 205] },
       date: iso("2026-09-07"),
       kind: "strength",
@@ -199,18 +198,20 @@ async function main() {
 
     check("weights round trip in order", read.lifts.bench, [135, 135, 185, 185, 205]);
     check("unit stamped", read.liftUnit, "lb");
-    check("bench sets folded into chest", read.sets.chest, 8);
-    check("bench day is chest only", Object.keys(read.sets), ["chest"]);
-    check("total counts the lift", read.totalSets, 8);
+    // Chest is never on a push day's sheet: the bench is the chest work, and
+    // the fold is what puts it in the volume.
+    check("bench sets folded into chest", read.sets.chest, 5);
+    check("push day is shoulders, triceps and the bench", Object.keys(read.sets), ["shoulders", "triceps", "chest"]);
+    check("total counts the lift", read.totalSets, 13);
     // The fold must happen once. A second read must not add them again.
-    check("re-reading does not double count", store.listSessions()[0].sets.chest, 8);
+    check("re-reading does not double count", store.listSessions()[0].sets.chest, 5);
   }
 
   console.log("\n== kg vaults stamp kg, and old notes keep their own unit ==");
   {
     const { store } = makeStore(1, "kg");
     await store.commit({
-      templateId: "pl-squat",
+      templateId: "pl-legs-a",
       sets: {},
       lifts: { squat: [60, 100, 102.5] },
       date: iso("2026-09-07"),
@@ -226,7 +227,7 @@ async function main() {
     const { app, store } = makeStore(1, "kg");
     app.seed("DOMS/log/2026-09-01.md", {
       doms: "session", date: "2026-09-01", week: "2026-W36",
-      template: "pl-squat", slot: "required",
+      template: "pl-legs-a", slot: "required",
       sets: { quads: 3 }, total_sets: 3,
       lifts: { squat: [225, 225, 275] }, lift_unit: "lb",
     });
@@ -257,17 +258,17 @@ async function main() {
     check("absent stays absent", store.listSessions()[0].minutes, null);
   }
 
-  console.log("\n== a light day fills its slot; a different workout does not ==");
+  console.log("\n== an added body part and a duration survive; a different workout does not ==");
   {
     const { store } = makeStore();
     await store.commit({
-      templateId: "pl-light", sets: { core: 3 }, kind: "strength",
-      activity: "Mobility", minutes: 25, date: iso("2026-09-09"),
+      templateId: "pl-pull", sets: { "upper back": 5, core: 3 }, kind: "strength",
+      minutes: 55, date: iso("2026-09-09"),
     });
-    const [light] = store.listSessions();
-    check("blank is a required slot", light.slot, "required");
-    check("added body part survives", light.sets.core, 3);
-    check("duration survives", light.minutes, 25);
+    const [pull] = store.listSessions();
+    check("a prescribed day is a required slot", pull.slot, "required");
+    check("a body part the plan never listed survives", pull.sets.core, 3);
+    check("duration survives", pull.minutes, 55);
   }
   {
     const { store } = makeStore();
@@ -304,7 +305,7 @@ async function main() {
   {
     const { app, store } = makeStore();
     const record = await store.commit({
-      templateId: "pl-deadlift", sets: {}, kind: "strength",
+      templateId: "pl-legs-b", sets: {}, kind: "strength",
       lifts: { deadlift: [315, 315] }, date: iso("2026-09-07"),
     });
     check("written", store.listSessions().length, 1);
@@ -320,7 +321,7 @@ async function main() {
     app.seed("DOMS/log/bad-2.md", { doms: "session", date: "2026-09-07", sets: {} });
     app.seed("DOMS/log/bad-3.md", { doms: "note", date: "2026-09-07", template: "upper", sets: {} });
     app.seed("DOMS/log/bad-4.md", {
-      doms: "session", date: "2026-09-07", template: "pl-squat",
+      doms: "session", date: "2026-09-07", template: "pl-legs-a",
       // A lift that does not exist, and junk weights.
       sets: { quads: 3 }, lifts: { curl: [50], squat: [0, -10, "heavy", 225] },
       minutes: "about an hour",
@@ -351,14 +352,14 @@ async function main() {
     });
     app.seed("DOMS/log/2026-09-04.md", {
       doms: "session", date: "2026-09-04", week: "2026-W36",
-      template: "pl-light", slot: "required", sets: "nonsense",
+      template: "pl-pull", slot: "required", sets: "nonsense",
     });
     const records = store.listSessions();
     check("null sets does not drop the session", records.length, 3);
     check("it reads as no sets", records[0].sets, {});
     check("and its duration survives", records[2].minutes, 90);
     check("a missing sets key is fine too", records[1].activity, "Swim");
-    check("garbage sets degrades to empty, not gone", records[0].templateId, "pl-light");
+    check("garbage sets degrades to empty, not gone", records[0].templateId, "pl-pull");
   }
 
   console.log("\n== week key repair still works with the new fields ==");
@@ -366,7 +367,7 @@ async function main() {
     const { app, store } = makeStore();
     app.seed("DOMS/log/2026-09-07.md", {
       doms: "session", date: "2026-09-07", week: "2026-W99",
-      template: "pl-bench", slot: "required", sets: { chest: 8 }, total_sets: 8,
+      template: "pl-push-heavy", slot: "required", sets: { chest: 5 }, total_sets: 5,
       lifts: { bench: [135] }, lift_unit: "lb", minutes: 50,
     });
     check("detected as stale", store.staleSessions().length, 1);
@@ -399,32 +400,39 @@ async function main() {
     // bench day means five bench sets as well as the accessories. Logging
     // only the accessories would under-record the day by exactly the lift.
     const { store } = makeStore();
-    for (const id of ["pl-squat", "pl-shoulders-arms", "pl-light", "pl-deadlift", "pl-bench"]) {
-      const template = findTemplate(id, DEFAULT_TEMPLATES)!;
+    // Every slot in plan order, pull included twice, so the repeated slot is
+    // covered rather than assumed.
+    const slots = findPlan("powerlifting").slots;
+    // Monday to Sunday of one week. Spilling a day past Sunday would put the
+    // seventh session in the next week and quietly test nothing.
+    const days = [
+      "2026-08-31", "2026-09-01", "2026-09-02", "2026-09-03",
+      "2026-09-04", "2026-09-05", "2026-09-06",
+    ];
+    for (let i = 0; i < slots.length; i++) {
+      const template = findTemplate(slots[i], DEFAULT_TEMPLATES)!;
       await store.commit({
-        templateId: id,
+        templateId: template.id,
         sets: templateSetsWithLifts(template),
         kind: template.kind,
         planId: "powerlifting",
-        date: iso(`2026-09-0${["pl-squat","pl-shoulders-arms","pl-light","pl-deadlift","pl-bench"].indexOf(id) + 1}`),
+        activity: template.kind === "cardio" ? "Zone 2 cycling" : undefined,
+        minutes: template.kind === "cardio" ? 60 : undefined,
+        date: iso(days[i]),
       });
     }
-    await store.commit({
-      templateId: "cardio", sets: {}, kind: "cardio", planId: "powerlifting",
-      activity: "Zone 2 cycling", minutes: 60, date: iso("2026-09-06"),
-    });
 
     const options = { weekStart: 1 as const, templates: DEFAULT_TEMPLATES, plan: findPlan("powerlifting"), customSessions: 3 };
     const week = deriveWeekState(store.listSessions(), iso("2026-09-06"), options);
 
-    check("six of the seven slots filled", week.requiredDone, 6);
-    check("bench day recorded the lift's sets", week.volume.chest, 8);
-    check("squat day recorded the lift's sets", week.volume.quads, 8);
+    check("all seven slots filled", week.requiredDone, 7);
+    check("both pull days claimed a slot", week.bonusSessions.length, 0);
+    check("both bench days recorded the lift", week.volume.chest, 9);
+    check("both squat exposures recorded", week.volume.quads, 11);
 
     // The invariant the whole derived-target design exists to protect: a week
     // run exactly as prescribed delivers exactly what the plan implies, so no
-    // muscle reads as a shortfall. The second light day is the only slot left
-    // open here, and it prescribes nothing, so it cannot move any muscle.
+    // muscle reads as a shortfall.
     const targets = deriveVolumeTargets(findPlan("powerlifting"), DEFAULT_TEMPLATES);
     const short = targets
       .filter((t) => (week.volume[t.muscle] ?? 0) < t.target)
