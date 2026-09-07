@@ -1023,6 +1023,11 @@ console.log("\n== every quick log alias names a template that exists ==");
   check("no alias points at a removed template", dead, []);
   check("the lift reaches the day that trains it", resolveSession("deadlift", DEFAULT_TEMPLATES), "pl-legs-b");
   check("so does the session name", resolveSession("Legs A", DEFAULT_TEMPLATES), "pl-legs-a");
+  check("and the way the day is titled", resolveSession("heavy squat", DEFAULT_TEMPLATES), "pl-legs-a");
+  // The lift is in the day name, so the week reads as what you are about
+  // to do rather than as a letter you have to remember the meaning of.
+  check("named for the lift", DEFAULT_TEMPLATES.filter((t) => t.id.startsWith("pl-")).map((t) => t.name),
+    ["Push, heavy bench", "Pull", "Legs, heavy squat", "Push, moderate bench", "Legs, heavy deadlift"]);
   check("a raw id still works", resolveSession("pl-pull", DEFAULT_TEMPLATES), "pl-pull");
   // push/pull/legs keep their own meaning rather than being hijacked.
   check("push is still the push day", resolveSession("push", DEFAULT_TEMPLATES), "push");

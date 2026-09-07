@@ -266,7 +266,7 @@ export const DEFAULT_TEMPLATES: readonly Template[] = [
   {
     id: "pl-legs-a",
     exclusiveTo: POWERLIFTING_PLAN_ID,
-    name: "Legs A",
+    name: "Legs, heavy squat",
     kind: "strength",
     // Heavy squat, then RDLs or light speed pulls. Both are logged against the
     // deadlift, because they are the same bar at a lower intensity and the
@@ -288,7 +288,7 @@ export const DEFAULT_TEMPLATES: readonly Template[] = [
   {
     id: "pl-legs-b",
     exclusiveTo: POWERLIFTING_PLAN_ID,
-    name: "Legs B",
+    name: "Legs, heavy deadlift",
     kind: "strength",
     lifts: [
       { id: "deadlift", sets: 4 },
