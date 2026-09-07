@@ -1,4 +1,5 @@
 import { Component } from "obsidian";
+import { svgEl } from "./svg";
 
 /**
  * Tier one celebration (spec §4.3): CSS and inline SVG only.
@@ -93,13 +94,17 @@ export class Celebration extends Component {
     }
 
     const burst = root.createDiv({ cls: "doms-celebration-burst" });
-    const svg = burst.createSvg("svg", {
-      attr: { viewBox: "0 0 100 100", focusable: "false" },
-      cls: "doms-celebration-svg",
+    const svg = svgEl(burst, "svg", {
+      class: "doms-celebration-svg",
+      viewBox: "0 0 100 100",
+      focusable: "false",
     });
 
-    svg.createSvg("circle", {
-      attr: { cx: "50", cy: "50", r: "18", class: "doms-celebration-ring" },
+    svgEl(svg, "circle", {
+      class: "doms-celebration-ring",
+      cx: "50",
+      cy: "50",
+      r: "18",
     });
 
     for (let i = 0; i < RAY_COUNT; i++) {
@@ -108,15 +113,13 @@ export class Celebration extends Component {
       const y1 = 50 + Math.sin(angle) * 26;
       const x2 = 50 + Math.cos(angle) * 40;
       const y2 = 50 + Math.sin(angle) * 40;
-      svg.createSvg("line", {
-        attr: {
-          x1: x1.toFixed(2),
-          y1: y1.toFixed(2),
-          x2: x2.toFixed(2),
-          y2: y2.toFixed(2),
-          class: "doms-celebration-ray",
-          style: `--doms-ray-delay: ${i * 12}ms`,
-        },
+      svgEl(svg, "line", {
+        class: "doms-celebration-ray",
+        x1: x1.toFixed(2),
+        y1: y1.toFixed(2),
+        x2: x2.toFixed(2),
+        y2: y2.toFixed(2),
+        style: `--doms-ray-delay: ${i * 12}ms`,
       });
     }
 

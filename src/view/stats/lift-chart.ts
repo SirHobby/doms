@@ -2,6 +2,7 @@ import { Component } from "obsidian";
 import { daysBetween, formatShortDate } from "../../data/dates";
 import type { LiftEntry, LiftSummary } from "../../data/lifts";
 import { formatWeightValue } from "../../settings/units";
+import { svgEl, svgText } from "../../ui/svg";
 
 /**
  * Top set over time for one main lift, drawn as inline SVG.
@@ -91,18 +92,16 @@ export class LiftChart extends Component {
     const baseline = TOP_PAD + plotHeight;
     const totalHeight = baseline + BOTTOM_PAD;
 
-    const svg = root.createSvg("svg", {
-      cls: "doms-lift-svg",
-      attr: {
-        viewBox: `0 0 ${width} ${totalHeight}`,
-        width: String(width),
-        height: String(totalHeight),
-        focusable: "false",
-      },
+    const svg = svgEl(root, "svg", {
+      class: "doms-lift-svg",
+      viewBox: `0 0 ${width} ${totalHeight}`,
+      width: String(width),
+      height: String(totalHeight),
+      focusable: "false",
+      // Decorative: the numbers underneath carry the real information, same
+      // division of labour as the celebration burst and the calendar fill.
+      "aria-hidden": "true",
     });
-    // Decorative: the numbers underneath carry the real information, same
-    // division of labour as the celebration burst and the calendar fill.
-    svg.setAttribute("aria-hidden", "true");
 
     const { min, max } = range(entries);
     const points = layout(entries, width, plotHeight, min, max);
@@ -110,26 +109,18 @@ export class LiftChart extends Component {
     // A single point has no line to draw and no direction to imply, so it
     // gets a lone marker and nothing else.
     if (points.length > 1) {
-      svg.createSvg("path", {
-        cls: "doms-lift-area",
-        attr: { d: areaPath(points, baseline) },
-      });
-      svg.createSvg("path", {
-        cls: "doms-lift-line",
-        attr: { d: linePath(points) },
-      });
+      svgEl(svg, "path", { class: "doms-lift-area", d: areaPath(points, baseline) });
+      svgEl(svg, "path", { class: "doms-lift-line", d: linePath(points) });
     }
 
     const best = this.options.summary.best;
     for (const point of points) {
       const isBest = best > 0 && point.entry.topSet === best;
-      svg.createSvg("circle", {
-        cls: isBest ? "doms-lift-point doms-lift-point-best" : "doms-lift-point",
-        attr: {
-          cx: point.x.toFixed(1),
-          cy: point.y.toFixed(1),
-          r: isBest ? "4.5" : "3",
-        },
+      svgEl(svg, "circle", {
+        class: isBest ? "doms-lift-point doms-lift-point-best" : "doms-lift-point",
+        cx: point.x.toFixed(1),
+        cy: point.y.toFixed(1),
+        r: isBest ? "4.5" : "3",
       });
     }
 
@@ -138,7 +129,7 @@ export class LiftChart extends Component {
   }
 
   private renderYLabels(
-    svg: SVGSVGElement,
+    svg: SVGElement,
     min: number,
     max: number,
     baseline: number,
@@ -155,7 +146,7 @@ export class LiftChart extends Component {
   }
 
   private renderXLabels(
-    svg: SVGSVGElement,
+    svg: SVGElement,
     entries: readonly LiftEntry[],
     baseline: number,
     width: number,
@@ -237,29 +228,22 @@ function areaPath(points: readonly PlottedPoint[], baseline: number): string {
   );
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-/**
- * Axis labels are built through createElementNS rather than Obsidian's
- * createSvg helper.
- *
- * The helper works for the shapes above, but a text node is the one place this
- * chart depends on child content rather than attributes alone, and a failure
- * here took the whole Stats tab down once already. The plain DOM call has no
- * such ambiguity, and the label is appended only once it is fully built.
- */
+/** One axis label, positioned by its anchor rather than by measured width. */
 function label(
-  svg: SVGSVGElement,
+  svg: SVGElement,
   x: number,
   y: number,
   text: string,
   anchor: "start" | "middle" | "end",
 ): void {
-  const el = document.createElementNS(SVG_NS, "text");
-  el.setAttribute("class", "doms-lift-axis-label");
-  el.setAttribute("x", x.toFixed(1));
-  el.setAttribute("y", y.toFixed(1));
-  el.setAttribute("text-anchor", anchor);
-  el.appendChild(document.createTextNode(text));
-  svg.appendChild(el);
+  svgText(
+    svg,
+    {
+      class: "doms-lift-axis-label",
+      x: x.toFixed(1),
+      y: y.toFixed(1),
+      "text-anchor": anchor,
+    },
+    text,
+  );
 }

@@ -49,14 +49,15 @@ export class LiftPanel extends Component {
       return;
     }
 
-    // The chart is decorative: the numbers below it carry the information.
-    // If drawing ever fails, the lift still reports itself rather than taking
-    // the rest of the tab down with it.
+    // The chart is decorative: the numbers below it carry the information. If
+    // drawing ever fails the lift still reports itself, and it does so in
+    // silence — a "chart unavailable" notice took up as much room as the chart
+    // and told the reader nothing they could act on. The console gets the
+    // error, which is where a fix would start from anyway.
     try {
       this.addChild(new LiftChart(card, { summary }));
     } catch (error) {
       console.error("D.O.M.S: lift chart failed to draw", error);
-      card.createDiv({ cls: "doms-empty", text: "Chart unavailable." });
     }
 
     const stats = card.createDiv({ cls: "doms-lift-stats" });

@@ -235,10 +235,14 @@ export const DEFAULT_TEMPLATES: readonly Template[] = [
     sets: rehabSets(),
   },
   // --- powerlifting -------------------------------------------------------
-  // Each lift day is the lift plus the one body part it is paired with, and
-  // nothing else. Padding a squat day with glutes, calves and core would put
-  // muscles on the sheet the routine never asked for, and every one of them
-  // would then carry a weekly target nothing in the plan is built to hit.
+  // Each lift day is the lift, the body part it is paired with, and nothing
+  // else beyond that. The list is kept short on purpose: every muscle listed
+  // here carries a weekly target derived from these templates, so a body part
+  // nobody programs becomes a bar nobody can fill.
+  //
+  // Calves are the exception, on both lower body days. Squats and deadlifts
+  // are where calf work actually gets done, and two days of three sets is the
+  // only way the group gets a target at all on this routine.
   //
   // The lift's suggested sets are folded into its muscle before anything
   // downstream sees them, so a completed day lands inside its own band.
@@ -248,7 +252,7 @@ export const DEFAULT_TEMPLATES: readonly Template[] = [
     name: "Squat day",
     kind: "strength",
     lifts: [{ id: "squat", sets: 5 }],
-    sets: { quads: 3 },
+    sets: { quads: 3, calves: 3 },
   },
   {
     id: "pl-shoulders-arms",
@@ -275,7 +279,7 @@ export const DEFAULT_TEMPLATES: readonly Template[] = [
     name: "Deadlift day",
     kind: "strength",
     lifts: [{ id: "deadlift", sets: 4 }],
-    sets: { hamstrings: 3 },
+    sets: { hamstrings: 3, calves: 3 },
   },
   {
     id: "pl-bench",

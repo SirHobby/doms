@@ -1043,17 +1043,17 @@ console.log("\n== lift sets fold into their muscle ==");
   const squatDay = findTemplate("pl-squat", DEFAULT_TEMPLATES)!;
   check("raw sets exclude the lift", squatDay.sets.quads, 3);
   check("folded sets include it", templateSetsWithLifts(squatDay).quads, 8);
-  // The split is the lift plus its one paired body part, nothing else: a squat
-  // day must not quietly put glutes or core on the sheet.
-  check("squat day is quads only", Object.keys(templateSetsWithLifts(squatDay)), ["quads"]);
-  check("template total counts the lift", templateTotal(squatDay), 5 + 3);
+  // The split is the lift, its paired body part and calves, nothing else: a
+  // squat day must not quietly put glutes or core on the sheet.
+  check("squat day is quads and calves", Object.keys(templateSetsWithLifts(squatDay)), ["quads", "calves"]);
+  check("template total counts the lift", templateTotal(squatDay), 5 + 3 + 3);
 
   const bench = findTemplate("pl-bench", DEFAULT_TEMPLATES)!;
   check("bench folds into chest", templateSetsWithLifts(bench).chest, 8);
   check("bench day is chest only", Object.keys(templateSetsWithLifts(bench)), ["chest"]);
   const dl = findTemplate("pl-deadlift", DEFAULT_TEMPLATES)!;
   check("deadlift folds into hamstrings", templateSetsWithLifts(dl).hamstrings, 7);
-  check("deadlift day is hamstrings only", Object.keys(templateSetsWithLifts(dl)), ["hamstrings"]);
+  check("deadlift day is hamstrings and calves", Object.keys(templateSetsWithLifts(dl)), ["hamstrings", "calves"]);
 
   // "Shoulders + arms", where arms is the two groups the app counts.
   const arms = findTemplate("pl-shoulders-arms", DEFAULT_TEMPLATES)!;
@@ -1079,11 +1079,13 @@ console.log("\n== the derived band matches what a completed day logs ==");
   // commits 8 quad sets, so a perfect week fills the bar exactly.
   const squatDay = templateSetsWithLifts(findTemplate("pl-squat", DEFAULT_TEMPLATES)!);
   check("a perfect week fills the quads bar", squatDay.quads, by.quads.target);
+  // Calves are programmed on both lower body days, so they carry a target too.
+  check("calves come from the two lower body days", by.calves.target, 6);
   // Only what the routine actually programs carries a weekly target. Padding
-  // the lift days would have given glutes, calves, core and back a band that
-  // nothing in the plan is built to hit.
+  // the lift days further would have given glutes, core and back a bar that
+  // nothing in the plan is built to fill.
   check("no target for anything unprogrammed", targets.map((t) => t.muscle).sort(),
-    ["biceps", "chest", "hamstrings", "quads", "shoulders", "triceps"]);
+    ["biceps", "calves", "chest", "hamstrings", "quads", "shoulders", "triceps"]);
 }
 
 console.log("\n== folding at commit never double counts ==");

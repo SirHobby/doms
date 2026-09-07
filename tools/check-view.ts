@@ -75,6 +75,9 @@ console.log("== the whole panel renders, not just the first lift ==");
   check("an svg per chart", host.findAll("doms-lift-svg").length, 3);
   check("axis labels drawn", host.findAll("doms-lift-axis-label").length > 0, true);
   check("stats row per lift", host.findAll("doms-lift-stats").length, 3);
+  // No fallback notice anywhere: the charts drew, and a lift with history
+  // never shows the empty-state line.
+  check("nothing stood in for a chart", host.findAll("doms-empty").length, 0);
   check("points drawn", host.findAll("doms-lift-point").length, 36);
 
   // Four readouts per lift: PR, goal distance, average per set, total sets.

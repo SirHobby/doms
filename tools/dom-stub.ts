@@ -43,7 +43,18 @@ export class El {
   createEl(tag: string, init?: ElInit): El { return this.make(tag, init); }
   createDiv(init?: ElInit): El { return this.make("div", init); }
   createSpan(init?: ElInit): El { return this.make("span", init); }
-  createSvg(tag: string, init?: ElInit): El { return this.make(tag, init); }
+  /**
+   * Deliberately fatal.
+   *
+   * Obsidian's createSvg helper is what put "Chart unavailable." under all
+   * three lifts in the app while every check here passed, because the stub
+   * happily implemented it. A stub that is more capable than the real thing
+   * hides exactly the bug it exists to catch, so view code that reaches for it
+   * fails here first. Build SVG with document.createElementNS instead.
+   */
+  createSvg(_tag: string, _init?: ElInit): El {
+    throw new Error("createSvg: build SVG with document.createElementNS");
+  }
 
   setText(text: string): void { this.textContent = text; }
   setAttribute(name: string, value: string): void {
