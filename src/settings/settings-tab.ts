@@ -85,7 +85,7 @@ export class DomsSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Week start day")
       .setDesc(
-        "The week boundary is fixed, not a rolling seven day window — the reset is what makes three sessions feel completable.",
+        "The week boundary is fixed, not a rolling seven day window. The reset is what makes three sessions feel completable.",
       )
       .addDropdown((dropdown) => {
         DAY_NAMES.forEach((name, index) => {
@@ -241,7 +241,7 @@ export class DomsSettingTab extends PluginSettingTab {
         .setDesc(`The weight you are working toward, in ${unit}. Empty for no goal.`)
         .addText((text) =>
           text
-            .setPlaceholder("—")
+            .setPlaceholder("No goal")
             .setValue(current ? String(current) : "")
             .onChange(async (value) => {
               const trimmed = value.trim();
@@ -372,7 +372,7 @@ export class DomsSettingTab extends PluginSettingTab {
       title: "Update stored week keys?",
       body: [
         `${count} still store a week key from the previous week start day.`,
-        "D.O.M.S itself is unaffected — it recomputes weeks from each session's date. This only matters for your own Dataview or Bases queries that read the week field.",
+        "D.O.M.S itself is unaffected. It recomputes weeks from each session's date, so this only matters for your own Dataview or Bases queries that read the week field.",
         "Updating rewrites only that one field. Your notes and any other frontmatter are left alone.",
       ],
       confirmText: `Update ${stale.length}`,

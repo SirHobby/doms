@@ -11,7 +11,8 @@ import {
 import { migrateSets, type MuscleGroup } from "./muscles";
 import { contentFolder, ideasFolder, logFolder, rehabFolder, sessionPath } from "./paths";
 import { isWeightUnit, type WeightUnit } from "../settings/units";
-import { findMainLift, isMainLiftId } from "./templates";
+import { findMainLift } from "./templates";
+import { normalizeLiftSets } from "./lifts";
 import type { CommitInput, LiftSets, SessionRecord, SlotKind } from "./types";
 import { markdownFilesIn } from "./vault-files";
 
@@ -110,7 +111,7 @@ export class SessionStore {
     const slot: SlotKind =
       fm.slot === "bonus" ? "bonus" : fm.slot === "other" ? "other" : "required";
     const activity = typeof fm.activity === "string" ? fm.activity : null;
-    const lifts = parseLifts(fm.lifts);
+    const lifts = normalizeLiftSets(fm.lifts);
     // Notes written before 0.4 carry neither field. Absent is not zero: a
     // session with no duration recorded is scored on its sets alone.
     const liftUnit = isWeightUnit(fm.lift_unit)
@@ -150,7 +151,7 @@ export class SessionStore {
 
     const date = input.date ?? today();
     const dateIso = formatIsoDate(date);
-    const lifts = parseLifts(input.lifts);
+    const lifts = normalizeLiftSets(input.lifts);
     // A main lift's sets are that muscle's volume, so they are folded in here
     // rather than tracked twice. `lifts` stays alongside as the detail: the
     // volume readout only ever reads `sets`, so nothing is double counted.
@@ -344,23 +345,6 @@ function sumValues(sets: Record<MuscleGroup, number>): number {
  * invent a fourth one that the charts would then have to defend against.
  * Non-positive and non-finite weights are dropped rather than stored as zero.
  */
-function parseLifts(raw: unknown): LiftSets {
-  const out: LiftSets = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
-
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (!isMainLiftId(key) || !Array.isArray(value)) continue;
-
-    const weights: number[] = [];
-    for (const entry of value) {
-      const weight = typeof entry === "number" ? entry : Number(entry);
-      if (!Number.isFinite(weight) || weight <= 0) continue;
-      weights.push(Math.round(weight * 100) / 100);
-    }
-    if (weights.length > 0) out[key] = weights;
-  }
-  return out;
-}
 
 /** Minutes of activity. Null means "not recorded", which is not the same as 0. */
 function parseMinutes(raw: unknown): number | null {
@@ -385,4 +369,4 @@ function foldLiftsIntoSets(
   return out;
 }
 
-export { parseSets, sumValues, parseLifts, parseMinutes, foldLiftsIntoSets };
+export { parseSets, sumValues, parseMinutes, foldLiftsIntoSets };

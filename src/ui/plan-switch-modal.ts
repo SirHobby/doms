@@ -10,9 +10,14 @@ import type { Plan } from "../data/plans";
  * that suits them better. So the switch is explained rather than just done.
  *
  * The honest answer is that nothing is rewritten: every session already records
- * the routine it was logged under, and the new split's template ids are all new,
- * so no existing note can be reinterpreted. The one real hazard is the week in
- * progress, which is what `startNextWeek` exists to avoid.
+ * the routine it was logged under, and each past week is judged under that plan
+ * rather than the new one. The one real hazard is the week in progress, which
+ * is what `startNextWeek` exists to avoid.
+ *
+ * An earlier draft of this copy promised that no template id is shared between
+ * routines. That is not true and never was: "cardio" is in most of them. It
+ * changes nothing about the guarantee, but a reassurance a user can disprove is
+ * worse than no reassurance, so the claim is gone.
  */
 export interface PlanSwitchOptions {
   from: Plan;
@@ -63,8 +68,9 @@ export class PlanSwitchModal extends Modal {
     const { from, to, sessionsThisWeek } = this.options;
     this.titleEl.setText(`Switch to ${to.name}?`);
 
-    for (const paragraph of this.bodyParagraphs()) {
-      contentEl.createEl("p", { text: paragraph });
+    const points = contentEl.createEl("ul", { cls: "doms-plan-switch-points" });
+    for (const point of this.bodyPoints()) {
+      points.createEl("li", { text: point });
     }
 
     const actions = contentEl.createDiv({ cls: "doms-plan-switch-actions" });
@@ -102,27 +108,35 @@ export class PlanSwitchModal extends Modal {
     button.addEventListener("click", onClick);
   }
 
-  private bodyParagraphs(): string[] {
+  /**
+   * One short line per fact. This was four paragraphs of reassurance, which is
+   * the wrong shape for a decision: the reader is looking for what happens to
+   * their history, not for an essay about it.
+   */
+  private bodyPoints(): string[] {
     const { from, to, sessionsThisWeek, totalSessions } = this.options;
     const sessionsWord = (n: number) => `session${n === 1 ? "" : "s"}`;
 
-    const paragraphs = [
-      `Your ${totalSessions} logged ${sessionsWord(totalSessions)} are not touched by this. Every one already recorded the routine it was run under, and past weeks stay judged by that — not by whatever you switch to.`,
-      `None of ${to.name}'s templates share an id with ${from.name}'s, so nothing already on disk gets reinterpreted either way.`,
+    const points = [
+      `Your ${totalSessions} logged ${sessionsWord(totalSessions)} stay exactly as they are.`,
+      `Past weeks are still judged by the routine they were logged under.`,
+      `Nothing is renamed, moved or recounted.`,
     ];
 
     if (sessionsThisWeek > 0) {
-      paragraphs.push(
-        `You've already logged ${sessionsThisWeek} ${sessionsWord(sessionsThisWeek)} under ${from.name} this week. Switch now and the week is re-laid out under ${to.name}'s slots — those ${sessionsThisWeek} ${sessionsWord(sessionsThisWeek)} fall out of their slots and the week reads 0 of ${to.slots.length}. Nothing is deleted; it just looks like nothing happened.`,
-        `Start next week instead and ${from.name} finishes the week already in progress. ${to.name} takes over ${this.nextWeekLabel()}.`,
+      points.push(
+        `${sessionsThisWeek} ${sessionsWord(sessionsThisWeek)} logged this week under ${from.name}.`,
+        `Switch now and this week re-reads as 0 of ${to.slots.length}. Nothing is deleted.`,
+        `Start next week and ${to.name} takes over ${this.nextWeekLabel()}.`,
       );
     } else {
-      paragraphs.push(
-        `Nothing is logged yet this week, so there is nothing for a switch to disrupt — switching now is the simpler choice. You can still wait if you would rather begin on a clean week: ${to.name} would take over ${this.nextWeekLabel()}.`,
+      points.push(
+        `Nothing is logged this week, so a switch disrupts nothing.`,
+        `Start next week instead to begin clean on ${this.nextWeekLabel()}.`,
       );
     }
 
-    return paragraphs;
+    return points;
   }
 
   /** "Mon 14 Sep" when the ISO date parses; the raw string is a safe fallback. */

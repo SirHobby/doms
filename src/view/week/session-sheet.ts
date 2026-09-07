@@ -97,7 +97,7 @@ export class SessionSheet extends Component {
 
     const draft = options.draft;
     this.draft = draft
-      ? { ...draft, sets: { ...draft.sets } }
+      ? { ...draft, sets: { ...draft.sets }, lifts: { ...draft.lifts } }
       : newDraft(options.template.id, options.date ?? today());
 
     // Count up during the session rather than editing a pre-filled plan down.
@@ -179,6 +179,9 @@ export class SessionSheet extends Component {
         goal: entry.sets,
         last: this.options.lastLift(entry.id, date),
         unit: this.options.unit,
+        // Bar weights entered before the sheet was closed. Restoring them is
+        // the whole point of a draft on a lift day.
+        initial: this.draft.lifts[entry.id],
         onChange: () => this.onChanged(),
       });
       this.liftCards.set(entry.id, card);
@@ -385,6 +388,7 @@ export class SessionSheet extends Component {
   /** Records the edit, then repaints the total and the button. */
   private onChanged(): void {
     this.draft.sets = { ...this.sets };
+    this.draft.lifts = this.liftValues();
     this.draft.note = this.noteEl?.value ?? "";
     this.draft.updatedAt = Date.now();
     this.emitDraft(keyOf(this.draft));
@@ -392,7 +396,10 @@ export class SessionSheet extends Component {
   }
 
   private emitDraft(previousKey: string): void {
-    this.options.onDraft?.({ ...this.draft, sets: { ...this.sets } }, previousKey);
+    this.options.onDraft?.(
+      { ...this.draft, sets: { ...this.sets }, lifts: this.liftValues() },
+      previousKey,
+    );
   }
 
   private paintTotal(): void {

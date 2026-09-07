@@ -191,7 +191,7 @@ export const SEED_REHAB: readonly SeedNote[] = [
     slug: "adductors",
     title: "Adductors and groin",
     subtitle: "Pulled something on a wide step?",
-    note: "Groin strains happen to the adductor when it is long and loaded — a lunge sideways, a change of direction. Strength through that range is what prevents the next one.",
+    note: "Groin strains happen to the adductor when it is long and loaded: a lunge sideways, a change of direction. Strength through that range is what prevents the next one.",
     exercises: [
       { name: "Copenhagen plank", note: "Side plank, top foot on a bench, lift the bottom leg to meet it. The single best one here. 3 sets of 8 a side." },
       { name: "Short lever Copenhagen", note: "Same thing with the top knee on the bench instead of the foot. Start here. 3 sets of 10." },

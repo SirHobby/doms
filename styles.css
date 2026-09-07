@@ -2405,6 +2405,22 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
    Plan switch modal
    ========================================================================= */
 
+/* Facts, one per line. The modal has to be readable at a glance on a phone
+   while standing in a gym, which a wall of paragraphs is not. */
+.doms-plan-switch .doms-plan-switch-points {
+  margin: 0;
+  padding-left: 1.1em;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--doms-gap) / 2);
+  color: var(--doms-text);
+  line-height: 1.4;
+}
+
+.doms-plan-switch .doms-plan-switch-points li {
+  margin: 0;
+}
+
 .doms-plan-switch .doms-plan-switch-actions {
   display: flex;
   flex-direction: column;

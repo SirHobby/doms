@@ -1,7 +1,7 @@
 import { formatWeight, type WeightUnit } from "../settings/units";
 import { compareDates, formatShortDate, type CivilDate } from "./dates";
-import { findMainLift, MAIN_LIFTS, type MainLiftId } from "./templates";
-import type { SessionRecord } from "./types";
+import { findMainLift, isMainLiftId, MAIN_LIFTS, type MainLiftId } from "./templates";
+import type { LiftSets, SessionRecord } from "./types";
 
 /**
  * Reading and summarising main lift history.
@@ -27,6 +27,41 @@ export interface LiftEntry {
   volume: number;
   sets: number;
   unit: WeightUnit;
+}
+
+/**
+ * Lift weights arriving from outside the app: note frontmatter, or a draft read
+ * back out of data.json. Both are hand-editable text, so both get the same
+ * validation — an unknown lift id, a negative weight or a string where an array
+ * belongs is dropped rather than repaired.
+ *
+ * Shared deliberately. Two copies of this drifted once already: the note parser
+ * rounded to two decimals and the draft did not, so a weight typed on the sheet
+ * could change the moment it was committed.
+ */
+export function normalizeLiftSets(raw: unknown): LiftSets {
+  const out: LiftSets = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isMainLiftId(key) || !Array.isArray(value)) continue;
+
+    const weights: number[] = [];
+    for (const entry of value) {
+      const weight = typeof entry === "number" ? entry : Number(entry);
+      if (!Number.isFinite(weight) || weight <= 0) continue;
+      weights.push(Math.round(weight * 100) / 100);
+    }
+    if (weights.length > 0) out[key] = weights;
+  }
+  return out;
+}
+
+/** How many sets these lifts account for. A lift set is a set like any other. */
+export function liftSetCount(lifts: LiftSets): number {
+  let total = 0;
+  for (const weights of Object.values(lifts)) total += weights.length;
+  return total;
 }
 
 /**

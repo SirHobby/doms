@@ -268,7 +268,7 @@ export class ContentPanel extends Component {
         title: "Replace starter content?",
         body: [
           "This overwrites the starter notes with the current versions, including the exercise lists and video links.",
-          "Only notes D.O.M.S originally created are touched. Any note you added yourself is left alone — but your edits to a starter note will be lost.",
+          "Only notes D.O.M.S originally created are touched. Any note you added yourself is left alone, but your edits to a starter note will be lost.",
           "Categories from older versions that no longer exist are moved to your vault trash, not deleted outright.",
         ],
         confirmText: "Replace",
@@ -306,7 +306,7 @@ export class ContentPanel extends Component {
 
     root.createDiv({
       cls: "doms-empty",
-      text: `No content in ${folder} yet. Starter content is a set of markdown notes you own and can edit — nothing is overwritten if you add your own first.`,
+      text: `No content in ${folder} yet. Starter content is a set of markdown notes you own and can edit. Nothing is overwritten if you add your own first.`,
     });
 
     const button = root.createEl("button", {

@@ -24,21 +24,23 @@ export interface LiftCardOptions {
    */
   last: LiftEntry | null;
   unit: WeightUnit;
+  /** Sets already logged on this sheet, restored from an in-progress draft. */
+  initial?: readonly number[];
   /** Fires on every add, remove or weight edit, with one weight per set. */
   onChange: (weights: number[]) => void;
 }
 
 export class LiftCard extends Component {
   /**
-   * Sets actually logged this session, in the order they were done. Starts
-   * empty and stays that way until the user adds one.
+   * Sets actually logged this session, in the order they were done. Empty on a
+   * fresh sheet, or whatever a resumed draft had already counted.
    *
    * Seeding it with the prefill instead would be a lie the whole sheet then
    * repeats: the card would open reading one set done, the session total would
-   * open at "1 of 15", and the "Log as planned" one-tap path — principle 3 of
-   * the spec — would never be reachable on a lift day.
+   * open at "1 of 15", and the "Log as planned" one-tap path (principle 3 of
+   * the spec) would never be reachable on a lift day.
    */
-  private readonly sets: number[] = [];
+  private readonly sets: number[];
   /**
    * The weight in the box when no logged set is selected: what the next added
    * set will use. This is where the prefill lives.
@@ -64,10 +66,17 @@ export class LiftCard extends Component {
   ) {
     super();
     this.last = options.last;
+    this.sets = [...(options.initial ?? [])];
     // Ramp from the same place as last time: the first set is the one number
     // worth guessing, because lifters warm up from roughly the same spot most
     // weeks. It sits in the box, not in the log, until it is added.
-    this.draft = prefillWeight(options.last);
+    //
+    // Coming back to a session already under way, the better guess is the set
+    // just done, exactly as if the user had never left the sheet.
+    this.draft =
+      this.sets.length > 0
+        ? this.sets[this.sets.length - 1]
+        : prefillWeight(options.last);
   }
 
   /** One weight per set, in the order they were done. */
@@ -134,7 +143,7 @@ export class LiftCard extends Component {
       attr: {
         type: "text",
         inputmode: "decimal",
-        placeholder: "—",
+        placeholder: "Weight",
         "aria-label": `Weight for ${lift.name}, in ${unit}`,
       },
     });

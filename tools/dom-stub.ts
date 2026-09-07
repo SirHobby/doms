@@ -58,8 +58,29 @@ export class El {
   removeClass(...c: string[]): void { this.classes = this.classes.filter((x) => !c.includes(x)); }
   toggleClass(cls: string, on: boolean): void { on ? this.addClass(cls) : this.removeClass(cls); }
   hasClass(cls: string): boolean { return this.classes.includes(cls); }
-  addEventListener(): void {}
-  removeEventListener(): void {}
+  /**
+   * Handlers are kept, not dropped, so a check can drive the component the way
+   * a finger does. Restoring state is only half the fix worth testing: the
+   * other half is that editing after a restore still writes the draft back.
+   */
+  private readonly listeners: Record<string, Array<(ev: unknown) => void>> = {};
+  addEventListener(type: string, handler: (ev: unknown) => void): void {
+    (this.listeners[type] ??= []).push(handler);
+  }
+  removeEventListener(type: string, handler: (ev: unknown) => void): void {
+    this.listeners[type] = (this.listeners[type] ?? []).filter((h) => h !== handler);
+  }
+  /** A disabled control ignores clicks in a browser, so it ignores them here. */
+  fire(type: string): void {
+    if (this.disabled) return;
+    for (const handler of [...(this.listeners[type] ?? [])]) handler({ target: this });
+  }
+  click(): void { this.fire("click"); }
+  /** Types into a field: sets the value, then fires input, as a keypress does. */
+  input(value: string): void {
+    this.value = value;
+    this.fire("input");
+  }
   focus(): void {}
   detach(): void {
     if (!this.parent) return;

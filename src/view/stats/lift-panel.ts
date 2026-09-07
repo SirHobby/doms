@@ -113,7 +113,7 @@ function describeGoal(summary: LiftSummary): {
 } {
   const { goal, toGoal, unit } = summary;
   if (goal === null || toGoal === null) {
-    return { text: "—", label: "No goal set", cls: "doms-lift-change-none" };
+    return { text: "Not set", label: "No goal set", cls: "doms-lift-change-none" };
   }
   if (toGoal <= 0) {
     return {

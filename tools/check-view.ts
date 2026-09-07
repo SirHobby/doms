@@ -11,7 +11,10 @@
  */
 import { El, FakeResizeObserver, installDocument, root } from "./dom-stub";
 import { LiftPanel } from "../src/view/stats/lift-panel";
-import { summarizeLifts } from "../src/data/lifts";
+import { SessionSheet } from "../src/view/week/session-sheet";
+import { lastLift, summarizeLifts } from "../src/data/lifts";
+import { newDraft, type SessionDraft } from "../src/data/drafts";
+import { DEFAULT_TEMPLATES, findTemplate } from "../src/data/templates";
 import { parseIsoDate, weekKeyFor, formatIsoDate, addDays } from "../src/data/dates";
 import type { SessionRecord } from "../src/data/types";
 
@@ -131,6 +134,83 @@ console.log("\n== degenerate histories still render ==");
     lift("2026-06-15", "squat", [245]),
   ]);
   check("two sessions one day", sameDay.findAll("doms-lift-point").length, 2);
+}
+
+console.log("\n== a draft brings the bar weights back with it ==");
+{
+  const bench = findTemplate("pl-bench", DEFAULT_TEMPLATES)!;
+  const history = [lift("2026-07-31", "bench", [95, 135, 185])];
+
+  /** Mounts a bench day, returning the host and whatever the sheet last saved. */
+  function sheet(draft: SessionDraft | null): { host: El; saved: () => SessionDraft | null } {
+    const host = root();
+    let saved: SessionDraft | null = null;
+    const s = new SessionSheet(host as never, {
+      template: bench,
+      app: {} as never,
+      weekStart: 1,
+      date: parseIsoDate("2026-08-05")!,
+      draft,
+      unit: "lb",
+      lastLift: (id) => lastLift(history, id),
+      onBack: () => {},
+      onDraft: (d) => { saved = d; },
+      onCommit: async () => {},
+    });
+    s.load();
+    return { host, saved: () => saved };
+  }
+
+  // Walked away three sets in, with two sets of accessory chest counted.
+  const resumed: SessionDraft = {
+    ...newDraft("pl-bench", parseIsoDate("2026-08-05")!),
+    sets: { chest: 2 },
+    lifts: { bench: [135, 155, 155] },
+  };
+  const { host, saved } = sheet(resumed);
+
+  const chips = host.findAll("doms-lift-chip");
+  check("every logged set is back", chips.map((c) => c.textContent), ["135 lb", "155 lb", "155 lb"]);
+  // The box holds the set just done, so the next tap repeats it rather than
+  // jumping back to the warmup weight the prefill would have guessed.
+  check("the box carries on from the last set", host.findAll("doms-lift-weight-input")[0].value, "155");
+  check("the count agrees", host.findAll("doms-lift-set-count")[0].textContent, "3");
+  // chest 2 + three bench sets, against a bench day's folded goal of 8.
+  check("lift sets count toward the total", host.findAll("doms-sheet-total")[0].textContent, "5 of 8 sets");
+
+  // The other half: editing after a restore has to write the weights back, or
+  // the sheet quietly drops them again on the next teardown.
+  const add = host.findAll("doms-lift-set-button")[1];
+  add.click();
+  check("a fourth set is saved", saved()?.lifts, { bench: [135, 155, 155, 155] });
+  check("accessory sets ride along", saved()?.sets, { chest: 2 });
+
+  const minus = host.findAll("doms-lift-set-button")[0];
+  minus.click();
+  minus.click();
+  check("removing sets saves too", saved()?.lifts, { bench: [135, 155] });
+}
+
+console.log("\n== a fresh sheet is untouched by any of that ==");
+{
+  const host = root();
+  const history = [lift("2026-07-31", "bench", [95, 135, 185])];
+  new SessionSheet(host as never, {
+    template: findTemplate("pl-bench", DEFAULT_TEMPLATES)!,
+    app: {} as never,
+    weekStart: 1,
+    date: parseIsoDate("2026-08-05")!,
+    draft: null,
+    unit: "lb",
+    lastLift: (id) => lastLift(history, id),
+    onBack: () => {},
+    onCommit: async () => {},
+  }).load();
+
+  check("nothing logged yet", host.findAll("doms-lift-chip").length, 0);
+  // Last workout opened at 95, so this one does too.
+  check("prefilled from last workout", host.findAll("doms-lift-weight-input")[0].value, "95");
+  check("one tap still logs the plan", host.findAll("doms-sheet-total")[0].textContent, "0 of 8 sets");
 }
 
 console.log(fails === 0 ? "\nALL PASS" : `\n${fails} FAILURES`);

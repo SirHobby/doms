@@ -879,18 +879,39 @@ console.log("\n== drafts ==");
     "upper|2026-08-03": {
       templateId: "upper", dateIso: "2026-08-03",
       sets: { chest: 3, negative: -2, fractional: 1.5, fine: 2 },
-      note: "hi", activity: "", updatedAt: Date.now(),
+      lifts: {}, note: "hi", activity: "", updatedAt: Date.now(),
     },
   });
   check("only whole non-negative counts survive", clean["upper|2026-08-03"].sets, { chest: 3, fine: 2 });
 
   const now = Date.now();
   const swept = sweepDrafts({
-    fresh: { templateId: "a", dateIso: "2026-08-03", sets: { chest: 1 }, note: "", activity: "", updatedAt: now },
-    stale: { templateId: "b", dateIso: "2026-08-03", sets: { chest: 1 }, note: "", activity: "", updatedAt: now - 8 * 864e5 },
-    empty: { templateId: "c", dateIso: "2026-08-03", sets: {}, note: "", activity: "", updatedAt: now },
+    fresh: { templateId: "a", dateIso: "2026-08-03", sets: { chest: 1 }, lifts: {}, note: "", activity: "", updatedAt: now },
+    stale: { templateId: "b", dateIso: "2026-08-03", sets: { chest: 1 }, lifts: {}, note: "", activity: "", updatedAt: now - 8 * 864e5 },
+    empty: { templateId: "c", dateIso: "2026-08-03", sets: {}, lifts: {}, note: "", activity: "", updatedAt: now },
+    // A bench day with three sets on the bar and nothing else counted. Before
+    // lifts were part of a draft this looked empty and got swept away, which
+    // is exactly the work that cannot be reconstructed later.
+    lifted: { templateId: "pl-bench", dateIso: "2026-08-03", sets: {}, lifts: { bench: [135, 155, 155] }, note: "", activity: "", updatedAt: now },
   }, now);
-  check("stale and empty drafts are swept on load", Object.keys(swept), ["fresh"]);
+  check("stale and empty drafts are swept on load", Object.keys(swept), ["fresh", "lifted"]);
+
+  const bench = newDraft("pl-bench");
+  bench.lifts = { bench: [135, 155, 155] };
+  check("lift sets count toward the total", draftTotal(bench), 3);
+  check("a lift only draft is worth keeping", isWorthKeeping(bench), true);
+  check("a new draft tracks no lift", newDraft("pl-bench").lifts, {});
+
+  const restored = normalizeDrafts({
+    "pl-squat|2026-08-04": {
+      templateId: "pl-squat", dateIso: "2026-08-04",
+      sets: { quads: 2 },
+      lifts: { squat: [225, "245", -5, "heavy"], curl: [50] },
+      note: "", activity: "", updatedAt: now,
+    },
+  })["pl-squat|2026-08-04"];
+  check("weights survive a round trip", restored.lifts, { squat: [225, 245] });
+  check("accessory sets still survive too", restored.sets, { quads: 2 });
 }
 
 console.log("\n== rehab coverage ==");
@@ -920,7 +941,8 @@ import { durationLevel, dayLevel } from "../src/data/stats";
 import { findPlan as plan_, planTracksLifts, POWERLIFTING_PLAN_ID } from "../src/data/plans";
 import { groupSets, formatLiftSets, liftHistory, lastLift, describeLastLift, prefillWeight, summarizeLift, summarizeLifts, hasLiftHistory } from "../src/data/lifts";
 import { normalizeLiftGoals } from "../src/settings/types";
-import { parseLifts, parseMinutes, foldLiftsIntoSets } from "../src/data/session-store";
+import { parseMinutes, foldLiftsIntoSets } from "../src/data/session-store";
+import { normalizeLiftSets } from "../src/data/lifts";
 import { formatWeight, WEIGHT_STEP } from "../src/settings/units";
 import { formatMinutes } from "../src/view/week/duration-picker";
 
@@ -1079,16 +1101,16 @@ console.log("\n== folding at commit never double counts ==");
 
 console.log("\n== lift frontmatter parsing is defensive ==");
 {
-  check("well formed", parseLifts({ squat: [135, 225] }), { squat: [135, 225] });
-  check("unknown lift dropped", parseLifts({ curl: [50] }), {});
-  check("non-array dropped", parseLifts({ squat: 135 }), {});
-  check("zero and negative weights dropped", parseLifts({ squat: [0, -5, 100] }), { squat: [100] });
-  check("string weights coerced", parseLifts({ bench: ["135", "185"] }), { bench: [135, 185] });
-  check("garbage weights dropped", parseLifts({ bench: ["heavy"] }), {});
-  check("empty list not stored", parseLifts({ squat: [] }), {});
-  check("null", parseLifts(null), {});
-  check("array at the top level", parseLifts([1, 2]), {});
-  check("float noise rounded", parseLifts({ squat: [100.005] }), { squat: [100.01] });
+  check("well formed", normalizeLiftSets({ squat: [135, 225] }), { squat: [135, 225] });
+  check("unknown lift dropped", normalizeLiftSets({ curl: [50] }), {});
+  check("non-array dropped", normalizeLiftSets({ squat: 135 }), {});
+  check("zero and negative weights dropped", normalizeLiftSets({ squat: [0, -5, 100] }), { squat: [100] });
+  check("string weights coerced", normalizeLiftSets({ bench: ["135", "185"] }), { bench: [135, 185] });
+  check("garbage weights dropped", normalizeLiftSets({ bench: ["heavy"] }), {});
+  check("empty list not stored", normalizeLiftSets({ squat: [] }), {});
+  check("null", normalizeLiftSets(null), {});
+  check("array at the top level", normalizeLiftSets([1, 2]), {});
+  check("float noise rounded", normalizeLiftSets({ squat: [100.005] }), { squat: [100.01] });
 }
 
 console.log("\n== set grouping reads the way a lifter talks ==");

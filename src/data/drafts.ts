@@ -15,6 +15,8 @@
 
 import type { MuscleGroup } from "./muscles";
 import { formatIsoDate, parseIsoDate, today, type CivilDate } from "./dates";
+import { liftSetCount, normalizeLiftSets } from "./lifts";
+import type { LiftSets } from "./types";
 
 export interface SessionDraft {
   templateId: string;
@@ -22,6 +24,16 @@ export interface SessionDraft {
   dateIso: string;
   /** Counted so far. Body parts the user added are in here too. */
   sets: Record<MuscleGroup, number>;
+  /**
+   * Weight per set for each main lift counted so far, on the powerlifting days
+   * that track one. Empty on every other sheet.
+   *
+   * These are sets like any other, so leaving them out made a lift day the one
+   * place a draft lost work: the accessory rows came back and the bar weights
+   * did not, which is the half of the session you cannot reconstruct from
+   * memory an hour later.
+   */
+  lifts: LiftSets;
   /** Free text typed into the note field. */
   note: string;
   /** Only for activity sheets — cardio and "a different workout". */
@@ -67,7 +79,9 @@ export function isStale(
 export function draftTotal(draft: SessionDraft): number {
   let total = 0;
   for (const value of Object.values(draft.sets)) total += value;
-  return total;
+  // Lift sets count here for the same reason they count on the sheet: three
+  // sets of bench and nothing else is three sets, not an empty draft.
+  return total + liftSetCount(draft.lifts);
 }
 
 /**
@@ -90,6 +104,7 @@ export function newDraft(
     templateId,
     dateIso: formatIsoDate(date),
     sets: {},
+    lifts: {},
     note: "",
     activity: "",
     updatedAt: Date.now(),
@@ -142,6 +157,9 @@ function normalizeDraft(raw: unknown): SessionDraft | null {
     templateId: data.templateId,
     dateIso: data.dateIso as string,
     sets,
+    // Same validation the note parser uses, so a weight cannot mean one thing
+    // in a draft and another once it is committed.
+    lifts: normalizeLiftSets(data.lifts),
     note: typeof data.note === "string" ? data.note : "",
     activity: typeof data.activity === "string" ? data.activity : "",
     updatedAt:
