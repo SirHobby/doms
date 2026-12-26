@@ -1,7 +1,7 @@
 {
   "name": "doms",
   "version": "0.4.0",
-  "description": "D.O.M.S \u2014 an opinionated, mobile-first workout tracker for Obsidian.",
+  "description": "D.O.M.S — an opinionated, mobile-first workout tracker for Obsidian.",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -13,7 +13,7 @@
   "license": "MIT",
   "devDependencies": {
     "esbuild": "^0.25.0",
-    "obsidian": "^1.7.2",
+    "obsidian": "^1.16.0",
     "typescript": "^5.9.2"
   }
 }
