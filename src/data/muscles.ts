@@ -179,6 +179,11 @@ export function muscleSections(
   return out;
 }
 
+/** "1 set", "12 sets". The one place that decides, so no screen says "1 sets". */
+export function countSets(sets: number): string {
+  return `${sets} ${sets === 1 ? "set" : "sets"}`;
+}
+
 /**
  * A one-line name for a set of body parts, e.g. "Chest & shoulders".
  *

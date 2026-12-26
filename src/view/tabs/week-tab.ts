@@ -26,6 +26,7 @@ import type { SessionRecord, StreakState, WeekState } from "../../data/types";
 import { sessionLabel } from "../../data/week-state";
 import type { AsciiKey } from "../../ui/ascii-fonts";
 import { pickCelebrationImage } from "../../data/celebration-media";
+import { countSets } from "../../data/muscles";
 import { Celebration, type CelebrationTier } from "../../ui/celebration";
 import { ConfirmModal } from "../../ui/confirm-modal";
 import { UndoToast } from "../../ui/undo-toast";
@@ -505,7 +506,7 @@ export class WeekTab extends DomsTab {
   private offerUndo(record: SessionRecord): void {
     const { plugin } = this.context;
 
-    const what = record.activity ?? `${record.totalSets} sets`;
+    const what = record.activity ?? countSets(record.totalSets);
     // A backdated session may land in a week the view is not showing, so the
     // toast is the only place that can say where it went.
     const when = isSameDate(record.date, today())

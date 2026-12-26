@@ -3,6 +3,7 @@ import { DAY_NAMES, dayOfWeek } from "../../data/dates";
 import { draftTotal, type SessionDraft } from "../../data/drafts";
 import { templateTotal, type Template } from "../../data/templates";
 import type { SlotState } from "../../data/types";
+import { countSets } from "../../data/muscles";
 
 export interface SlotCardOptions {
   slot: SlotState;
@@ -54,7 +55,7 @@ export class SlotCard extends Component {
       const day = DAY_NAMES[dayOfWeek(session.date)];
       row.createSpan({
         cls: "doms-slot-meta",
-        text: `${day} · ${session.totalSets} sets`,
+        text: `${day} · ${countSets(session.totalSets)}`,
       });
     }
   }
@@ -77,7 +78,7 @@ export class SlotCard extends Component {
     const total = draftTotal(draft);
     card.createSpan({
       cls: "doms-slot-meta",
-      text: total > 0 ? `In progress · ${total} sets` : "In progress",
+      text: total > 0 ? `In progress · ${countSets(total)}` : "In progress",
     });
 
     const actions = card.createDiv({ cls: "doms-slot-actions" });
@@ -118,7 +119,7 @@ export class SlotCard extends Component {
     if (template) {
       const total = templateTotal(template);
       if (total > 0) {
-        card.createSpan({ cls: "doms-slot-meta", text: `${total} sets` });
+        card.createSpan({ cls: "doms-slot-meta", text: countSets(total) });
       }
     }
 

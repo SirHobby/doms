@@ -1,6 +1,7 @@
 import { formatIsoDate, today } from "../data/dates";
 import { buildMonth, type StatsOptions } from "../data/stats";
 import type { SessionRecord } from "../data/types";
+import { countSets } from "../data/muscles";
 import { bool, pick, type WidgetSource } from "./options";
 
 export interface ActivityOptions {
@@ -120,7 +121,7 @@ function describe(
   if (sessions === 0) return `${dateIso}: rest`;
 
   const parts = [sessions > 1 ? `${sessions} sessions` : "1 session"];
-  if (sets > 0) parts.push(`${sets} sets`);
+  if (sets > 0) parts.push(countSets(sets));
   // A cardio day has no sets to report, so without this it read as bare.
   if (minutes > 0) parts.push(`${minutes} min`);
 

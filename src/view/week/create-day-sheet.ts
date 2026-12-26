@@ -5,7 +5,7 @@ import {
   MAX_DAY_NAME,
   type CustomDay,
 } from "../../data/custom-days";
-import { describeSets, muscleLabel, type MuscleGroup } from "../../data/muscles";
+import { countSets, describeSets, type MuscleGroup, muscleLabel } from "../../data/muscles";
 import { MusclePickerModal } from "../../ui/muscle-picker-modal";
 import { ConfirmModal } from "../../ui/confirm-modal";
 import { iconButton } from "../../ui/icon";
@@ -86,7 +86,7 @@ export class CreateDaySheet extends Component {
       row.createSpan({ cls: "doms-slot-name", text: day.name });
       row.createSpan({
         cls: "doms-slot-meta",
-        text: `${daySetTotal(day)} sets · ${describeSets(day.sets, "no body parts")}`,
+        text: `${countSets(daySetTotal(day))} · ${describeSets(day.sets, "no body parts")}`,
       });
 
       const remove = iconButton(row, {
@@ -215,7 +215,7 @@ export class CreateDaySheet extends Component {
       this.saveEl.disabled = !this.ready();
       const total = daySetTotal({ id: "", name: "", sets: this.sets });
       this.saveEl.setText(
-        total > 0 ? `Save this day · ${total} sets` : "Save this day",
+        total > 0 ? `Save this day · ${countSets(total)}` : "Save this day",
       );
     }
   }

@@ -1,5 +1,6 @@
 import { Component } from "obsidian";
 import { draftTotal, type SessionDraft } from "../../data/drafts";
+import { countSets } from "../../data/muscles";
 
 export interface CustomCardOptions {
   /** A custom workout counted but not yet logged. */
@@ -61,7 +62,7 @@ export class CustomCard extends Component {
     const total = draftTotal(draft);
     card.createSpan({
       cls: "doms-bonus-hint",
-      text: total > 0 ? `In progress · ${total} sets` : "In progress",
+      text: total > 0 ? `In progress · ${countSets(total)}` : "In progress",
     });
 
     const actions = card.createDiv({ cls: "doms-slot-actions" });

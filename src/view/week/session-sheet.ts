@@ -1,6 +1,6 @@
 import { Component, type App } from "obsidian";
 import { formatIsoDate, today, type CivilDate, type WeekDay } from "../../data/dates";
-import { muscleLabel, type MuscleGroup } from "../../data/muscles";
+import { countSets, type MuscleGroup, muscleLabel } from "../../data/muscles";
 import type { SessionDraft } from "../../data/drafts";
 import { draftDate, keyOf, newDraft } from "../../data/drafts";
 import { CUSTOM_TEMPLATE_ID, type Template } from "../../data/templates";
@@ -401,8 +401,8 @@ export class SessionSheet extends Component {
 
     this.totalEl?.setText(
       goal > 0
-        ? `${total} of ${goal} sets`
-        : `${total} ${total === 1 ? "set" : "sets"}`,
+        ? `${total} of ${countSets(goal)}`
+        : countSets(total),
     );
     this.totalEl?.toggleClass("is-met", total >= goal && goal > 0);
 
@@ -414,7 +414,7 @@ export class SessionSheet extends Component {
       this.commitEl.setText(
         total === 0 && !this.isCustom
           ? "Log as planned"
-          : `Log ${total} ${total === 1 ? "set" : "sets"}`,
+          : `Log ${countSets(total)}`,
       );
     }
   }

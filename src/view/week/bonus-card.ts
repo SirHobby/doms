@@ -2,6 +2,7 @@ import { Component } from "obsidian";
 import { DAY_NAMES, dayOfWeek } from "../../data/dates";
 import type { Template } from "../../data/templates";
 import type { SessionRecord } from "../../data/types";
+import { countSets } from "../../data/muscles";
 
 export interface BonusCardOptions {
   unlocked: boolean;
@@ -45,7 +46,7 @@ export class BonusCard extends Component {
       });
       row.createSpan({
         cls: "doms-slot-meta",
-        text: `${day} · ${session.totalSets} sets`,
+        text: `${day} · ${countSets(session.totalSets)}`,
       });
     }
 

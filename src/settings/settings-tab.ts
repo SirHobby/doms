@@ -164,7 +164,11 @@ export class DomsSettingTab extends PluginSettingTab {
     const current = findPlan(this.plugin.settings.planId);
     const pending = findPlan(pendingPlanId);
 
-    const row = containerEl.createDiv({ cls: "doms-settings-pending" });
+    // Settings open outside the view, so the plugin's styles only reach what is
+    // inside a doms-view of its own. Just this row: on the whole pane it would
+    // also change how every other setting wraps.
+    const host = containerEl.createDiv({ cls: "doms-view" });
+    const row = host.createDiv({ cls: "doms-settings-pending" });
     // A date, not a week key: this row exists to settle a nerve, and
     // "2026-W37" is the vault's vocabulary rather than the reader's.
     const start = startOfWeekKey(pendingPlanFrom, this.plugin.settings.weekStart);

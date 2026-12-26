@@ -2,6 +2,7 @@ import { Component } from "obsidian";
 import { formatIsoDate, shiftMonth, today } from "../../data/dates";
 import { buildMonth, type StatsOptions } from "../../data/stats";
 import type { SessionRecord } from "../../data/types";
+import { countSets } from "../../data/muscles";
 import { iconButton, type ControlIcon } from "../../ui/icon";
 
 export interface CalendarMonth {
@@ -138,7 +139,7 @@ export class MonthCalendar extends Component {
     footer.setText(
       grid.sessionCount === 0
         ? "No sessions this month"
-        : `${grid.sessionCount} ${grid.sessionCount === 1 ? "session" : "sessions"} · ${grid.totalSets} sets`,
+        : `${grid.sessionCount} ${grid.sessionCount === 1 ? "session" : "sessions"} · ${countSets(grid.totalSets)}`,
     );
   }
 
@@ -156,7 +157,7 @@ export class MonthCalendar extends Component {
     // Sets are what a gym day is measured in; minutes are what a cardio day is
     // measured in. A day can honestly carry both.
     const parts: string[] = [];
-    if (sets > 0) parts.push(`${sets} sets`);
+    if (sets > 0) parts.push(countSets(sets));
     if (minutes > 0) parts.push(`${minutes} min`);
 
     return `${dateIso}: ${names}${parts.length > 0 ? ` · ${parts.join(" · ")}` : ""}`;

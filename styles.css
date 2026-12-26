@@ -34,6 +34,20 @@
   --doms-bottom-clearance: 72px;
 }
 
+/* Obsidian's green is picked to be seen on dark. As text on a light page it
+   falls to about half the contrast needed to read it, so it is deepened toward
+   the theme's own text colour, which keeps custom themes in step. */
+@supports (color: color-mix(in srgb, red, red)) {
+  .theme-light .doms-view,
+  .theme-light .doms-widget {
+    --doms-success: color-mix(
+      in srgb,
+      var(--color-green) 58%,
+      var(--text-normal)
+    );
+  }
+}
+
 /* --- Accent presets ------------------------------------------------------
    Mid ramp values only, so every one of them stays legible in both light and
    dark mode. The picker writes a single attribute on a single element, and the
@@ -371,7 +385,6 @@
 /* Continue takes the room; discard is deliberately the smaller target, because
    it throws away counting the user cannot get back. */
 .doms-view .doms-button-small {
-  min-height: 36px;
   width: auto;
   flex: 1 1 auto;
   font-size: var(--font-ui-small);
@@ -2654,10 +2667,9 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 /* =========================================================================
    Settings tab — pending plan switch
 
-   The settings tab renders in Obsidian's own settings modal, outside
-   .doms-view, so DomsSettingTab tags its containerEl with that class too
-   (same reasoning as the modal above) purely to pick up the --doms-* tokens.
-   No visual rule here should assume anything more than that one class.
+   The settings tab renders in Obsidian's own settings window, outside
+   .doms-view, so DomsSettingTab wraps this row in one of its own, purely to
+   pick up the --doms-* tokens.
    ========================================================================= */
 
 /* Sits under the routine dropdown while a switch is scheduled. A pending

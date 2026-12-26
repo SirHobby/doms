@@ -1,6 +1,7 @@
 import { Component } from "obsidian";
 import { daySetTotal, type CustomDay } from "../../data/custom-days";
 import { draftTotal, type SessionDraft } from "../../data/drafts";
+import { countSets } from "../../data/muscles";
 
 export interface DayCardOptions {
   day: CustomDay;
@@ -42,7 +43,7 @@ export class DayCard extends Component {
     card.createSpan({ cls: "doms-slot-name", text: day.name });
     card.createSpan({
       cls: "doms-slot-meta",
-      text: `${daySetTotal(day)} sets`,
+      text: countSets(daySetTotal(day)),
     });
 
     this.registerDomEvent(card, "click", () => this.options.onOpen(day.id));
@@ -61,7 +62,7 @@ export class DayCard extends Component {
     const total = draftTotal(draft);
     card.createSpan({
       cls: "doms-slot-meta",
-      text: total > 0 ? `In progress · ${total} sets` : "In progress",
+      text: total > 0 ? `In progress · ${countSets(total)}` : "In progress",
     });
 
     const actions = card.createDiv({ cls: "doms-slot-actions" });
