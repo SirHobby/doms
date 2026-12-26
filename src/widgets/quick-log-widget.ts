@@ -1,5 +1,5 @@
-import { setIcon } from "obsidian";
 import { findTemplate, type Template } from "../data/templates";
+import { renderIcon } from "../ui/icon";
 import type { WidgetSource } from "./options";
 
 export interface QuickLogOptions {
@@ -123,9 +123,7 @@ export function renderQuickLogWidget(
   const button = root.createEl("button", { cls: "doms-widget-logbutton" });
   button.type = "button";
 
-  const icon = button.createSpan({ cls: "doms-widget-logicon" });
-  icon.setAttribute("aria-hidden", "true");
-  setIcon(icon, "dumbbell");
+  renderIcon(button, "log");
 
   const text = button.createSpan({ cls: "doms-widget-logtext" });
   text.setText(label ?? (template ? `Log ${template.name}` : "Log a session"));

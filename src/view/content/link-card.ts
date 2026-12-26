@@ -1,6 +1,7 @@
 import { Component } from "obsidian";
 import { videoUrl, type ContentExercise } from "../../data/content";
 import type { ContentVideo } from "../../data/content-videos";
+import { renderIcon } from "../../ui/icon";
 
 /** One exercise: name, a line of coaching, and any verified video references. */
 export class LinkCard extends Component {
@@ -38,7 +39,7 @@ export function renderVideo(parent: HTMLElement, video: ContentVideo): void {
   link.target = "_blank";
   link.rel = "noopener noreferrer";
 
-  link.createSpan({ cls: "doms-video-icon", text: "▶" });
+  renderIcon(link, "video", "doms-video-icon");
 
   const text = link.createDiv({ cls: "doms-video-text" });
   text.createDiv({ cls: "doms-video-title", text: video.title });

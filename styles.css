@@ -415,10 +415,8 @@
 .doms-view .doms-slot-open:focus-visible,
 .doms-view .doms-bonus-card:focus-visible,
 .doms-view .doms-button:focus-visible,
-.doms-view .doms-stepper-button:focus-visible,
 .doms-view .doms-bonus-option:focus-visible,
-.doms-view .doms-toast-undo:focus-visible,
-.doms-view .doms-sheet-back:focus-visible {
+.doms-view .doms-toast-undo:focus-visible {
   outline: 2px solid var(--doms-accent);
   outline-offset: 2px;
 }
@@ -495,20 +493,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.doms-view .doms-sheet-back {
-  min-height: var(--doms-touch);
-  min-width: var(--doms-touch);
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--doms-radius);
-  background-color: transparent;
-  box-shadow: none;
-  color: var(--doms-accent);
-  font-size: var(--font-ui-small);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .doms-view .doms-sheet-title {
@@ -647,16 +631,11 @@
 
 .doms-view .doms-stepper-remove {
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  padding: 0;
   border: none;
-  border-radius: 12px;
+  border-radius: calc(var(--doms-touch) / 2);
   background-color: transparent;
   box-shadow: none;
   color: var(--doms-muted);
-  font-size: var(--font-ui-small);
-  line-height: 1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -672,23 +651,16 @@
    stays even, and dashed so it reads as an affordance rather than a row. */
 
 .doms-view .doms-stepper-add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   /* Fill the grid row rather than sitting at its own minimum: a short dashed
      box beside a full height stepper reads as a broken card, not as the way to
      add another one. */
   align-self: stretch;
   height: 100%;
-  min-height: var(--doms-touch);
-  padding: 10px;
   border: 1px dashed var(--doms-border);
   border-radius: var(--doms-radius);
   background-color: transparent;
   box-shadow: none;
   color: var(--doms-muted);
-  font-size: var(--font-ui-large);
-  line-height: 1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -698,12 +670,6 @@
     border-color: var(--doms-accent);
     color: var(--doms-accent);
   }
-}
-
-.doms-view .doms-stepper-add:focus-visible,
-.doms-view .doms-stepper-remove:focus-visible {
-  outline: 2px solid var(--doms-accent);
-  outline-offset: 2px;
 }
 
 /* The picker is a long list on a small screen, so it scrolls inside the
@@ -732,16 +698,11 @@
 .doms-view .doms-stepper-button {
   /* Fills the card width, so the tap area is far bigger than the 44px floor. */
   flex: 1 1 0;
-  min-width: var(--doms-touch);
-  height: var(--doms-touch);
-  padding: 0;
   border: 1px solid var(--doms-border);
   border-radius: var(--doms-radius);
   background-color: transparent;
   box-shadow: none;
   color: var(--doms-accent);
-  font-size: var(--font-ui-large);
-  line-height: 1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -929,17 +890,12 @@
 }
 
 .doms-view .doms-calendar-arrow {
-  width: var(--doms-touch);
-  height: var(--doms-touch);
   flex: 0 0 auto;
-  padding: 0;
   border: 1px solid var(--doms-border);
   border-radius: var(--doms-radius);
   background-color: transparent;
   box-shadow: none;
   color: var(--doms-accent);
-  font-size: var(--font-ui-large);
-  line-height: 1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -947,11 +903,6 @@
 .doms-view .doms-calendar-arrow:disabled {
   opacity: 0.35;
   cursor: default;
-}
-
-.doms-view .doms-calendar-arrow:focus-visible {
-  outline: 2px solid var(--doms-accent);
-  outline-offset: 2px;
 }
 
 .doms-view .doms-calendar-label {
@@ -1212,7 +1163,6 @@
 }
 
 .doms-view .doms-records-caret {
-  display: inline-block;
   color: var(--doms-muted);
 }
 
@@ -1507,8 +1457,6 @@
 }
 
 .doms-view .doms-picker-caret {
-  flex: 0 0 auto;
-  display: inline-block;
   transition: transform 120ms ease;
 }
 
@@ -1634,9 +1582,7 @@
 }
 
 .doms-view .doms-video-icon {
-  flex: 0 0 auto;
   color: var(--doms-accent);
-  font-size: var(--font-ui-smaller);
 }
 
 .doms-view .doms-video-text {
@@ -2218,16 +2164,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.doms-widget .doms-widget-logicon {
-  display: flex;
-  align-items: center;
-}
-
-.doms-widget .doms-widget-logicon svg {
-  width: 20px;
-  height: 20px;
-}
-
 .doms-widget .doms-widget-logbutton:focus-visible,
 .doms-widget .doms-widget-reroll:focus-visible {
   outline: 2px solid var(--doms-accent);
@@ -2460,16 +2396,11 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 
 .doms-view .doms-lift-weight-button {
   flex: 1 1 0;
-  min-width: var(--doms-touch);
-  height: var(--doms-touch);
-  padding: 0;
   border: 1px solid var(--doms-border);
   border-radius: var(--doms-radius);
   background-color: transparent;
   box-shadow: none;
   color: var(--doms-accent);
-  font-size: var(--font-ui-large);
-  line-height: 1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2513,16 +2444,11 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 
 .doms-view .doms-lift-set-button {
   flex: 1 1 0;
-  min-width: var(--doms-touch);
-  height: var(--doms-touch);
-  padding: 0;
   border: 1px solid var(--doms-border);
   border-radius: var(--doms-radius);
   background-color: transparent;
   box-shadow: none;
   color: var(--doms-accent);
-  font-size: var(--font-ui-large);
-  line-height: 1;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -2764,4 +2690,126 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   cursor: pointer;
   font-size: var(--font-ui-small);
   min-height: var(--doms-touch);
+}
+
+/* ==========================================================================
+   Icons on controls
+
+   The one place that decides how big an icon is, how heavy its line is and how
+   big the button around it is. src/ui/icon.ts draws them and carries no sizes.
+
+   Fixed sizes on purpose. A font size or Obsidian's own --icon-size changes
+   between a computer and a phone, which is how the same back arrow came to be
+   8px wide on one and 9px on the other, and neither of them easy to see.
+
+   Kept last: button.doms-icon-button has to outrank Obsidian's tablet rule,
+   which gives every button 20px of padding each side.
+   ========================================================================== */
+
+.doms-view,
+.doms-widget {
+  /* Takes you somewhere: back, previous, next. */
+  --doms-icon-nav: 24px;
+  /* Sits inside a row, next to text half its size. */
+  --doms-icon-row: 20px;
+  --doms-icon-stroke: 2px;
+}
+
+.doms-view .doms-icon,
+.doms-widget .doms-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: var(--doms-icon-row);
+  height: var(--doms-icon-row);
+}
+
+.doms-view .doms-icon.doms-icon-nav {
+  width: var(--doms-icon-nav);
+  height: var(--doms-icon-nav);
+}
+
+/* setIcon's svg carries Obsidian's size, which differs by device. */
+.doms-view .doms-icon svg,
+.doms-widget .doms-icon svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--doms-icon-stroke);
+}
+
+.doms-view button.doms-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--doms-touch);
+  min-height: var(--doms-touch);
+  padding: 0;
+}
+
+/* Inside the edge rather than around it. These buttons sit hard against the sides
+   of cards and popups, where a ring drawn outside runs over the border, or is cut
+   off when the box it is in scrolls. */
+.doms-view button.doms-icon-button:focus-visible {
+  outline: 2px solid var(--doms-accent);
+  outline-offset: -2px;
+}
+
+/* --- back ----------------------------------------------------------------- */
+
+/* The arrow, not its invisible tap area, lines up with the cards underneath.
+   The right margin is the header's gap, so the title starts where the tap area
+   ends instead of a further 8px along. */
+.doms-view .doms-sheet-back {
+  flex: 0 0 auto;
+  margin-left: calc((var(--doms-icon-nav) - var(--doms-touch)) / 2);
+  margin-right: -8px;
+  border: 0;
+  border-radius: var(--doms-radius);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--doms-accent);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A long name wraps beside the arrow. Left to its own width it dropped to a line
+   of its own and left the arrow pointing at nothing. */
+.doms-view .doms-sheet-title {
+  flex-basis: 0;
+}
+
+/* --- remove --------------------------------------------------------------- */
+
+/* A full size tap area on a line of small text. It borrows the space around it,
+   which is the card's padding above and to the right, the gap to the label, and
+   the gap to the buttons underneath, so it takes no more of the line than the
+   small button it replaced and covers nothing. */
+.doms-view .doms-stepper-head .doms-stepper-remove {
+  margin: -8px -10px -8px -8px;
+}
+
+.doms-view .doms-stepper.is-extra .doms-stepper-head {
+  align-items: center;
+}
+
+/* A row holding a remove button is taller than one without. Two cards side by
+   side stretch to match, so this keeps their buttons level. */
+.doms-view .doms-stepper {
+  justify-content: space-between;
+}
+
+.doms-view .doms-days .doms-stepper-remove {
+  margin-left: -8px;
+  margin-right: calc((var(--doms-icon-row) - var(--doms-touch)) / 2);
+}
+
+/* --- body part popup ------------------------------------------------------ */
+
+/* Its list scrolls, and a scrolling box cuts off anything drawn outside it,
+   which took the left side off the ring on the first button of every row. The
+   padding gives the ring somewhere to go and the margin takes it back. Measured
+   without its padding, so the popup stays the height it was. */
+.doms-musclepicker .doms-picker {
+  box-sizing: content-box;
+  margin: -4px;
+  padding: 4px;
 }

@@ -8,6 +8,8 @@ import {
 import { describeSets, muscleLabel, type MuscleGroup } from "../../data/muscles";
 import { MusclePickerModal } from "../../ui/muscle-picker-modal";
 import { ConfirmModal } from "../../ui/confirm-modal";
+import { iconButton } from "../../ui/icon";
+import { SheetHeader } from "./sheet-header";
 import { Stepper } from "./stepper";
 
 export interface CreateDaySheetOptions {
@@ -64,17 +66,13 @@ export class CreateDaySheet extends Component {
 
   /** No date on this sheet: creating a day is not logging one. */
   private renderHeader(root: HTMLElement): void {
-    const header = root.createDiv({ cls: "doms-sheet-header" });
-
-    const back = header.createEl("button", {
-      cls: "doms-sheet-back",
-      text: "← Back",
-    });
-    back.type = "button";
-    back.setAttribute("aria-label", "Back to the week");
-    this.registerDomEvent(back, "click", () => this.options.onBack());
-
-    header.createEl("h3", { cls: "doms-sheet-title", text: "Create a day" });
+    this.addChild(
+      new SheetHeader(root, {
+        title: "Create a day",
+        undated: true,
+        onBack: () => this.options.onBack(),
+      }),
+    );
   }
 
   private renderExisting(root: HTMLElement): void {
@@ -91,12 +89,11 @@ export class CreateDaySheet extends Component {
         text: `${daySetTotal(day)} sets · ${describeSets(day.sets, "no body parts")}`,
       });
 
-      const remove = row.createEl("button", {
+      const remove = iconButton(row, {
+        icon: "remove",
+        label: `Remove ${day.name}`,
         cls: "doms-stepper-remove",
-        text: "×",
       });
-      remove.type = "button";
-      remove.setAttribute("aria-label", `Remove ${day.name}`);
       this.registerDomEvent(remove, "click", () => this.confirmRemove(day));
     }
   }
@@ -133,10 +130,11 @@ export class CreateDaySheet extends Component {
   }
 
   private renderAddCard(list: HTMLElement): void {
-    const add = list.createEl("button", { cls: "doms-stepper-add" });
-    add.type = "button";
-    add.setText("+");
-    add.setAttribute("aria-label", "Add a body part to this day");
+    const add = iconButton(list, {
+      icon: "add",
+      label: "Add a body part to this day",
+      cls: "doms-stepper-add",
+    });
     this.addEl = add;
 
     this.registerDomEvent(add, "click", () => {

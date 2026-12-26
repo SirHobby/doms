@@ -2,6 +2,7 @@ import { Component } from "obsidian";
 import { formatIsoDate, shiftMonth, today } from "../../data/dates";
 import { buildMonth, type StatsOptions } from "../../data/stats";
 import type { SessionRecord } from "../../data/types";
+import { iconButton, type ControlIcon } from "../../ui/icon";
 
 export interface CalendarMonth {
   year: number;
@@ -57,24 +58,19 @@ export class MonthCalendar extends Component {
     const header = root.createDiv({ cls: "doms-calendar-header" });
 
     // Back is always allowed; forward stops at the current month.
-    this.arrow(header, "‹", "Previous month", -1);
+    this.arrow(header, "previous", "Previous month", -1);
     this.label = header.createDiv({ cls: "doms-calendar-label" });
     this.label.setAttribute("role", "status");
-    this.nextButton = this.arrow(header, "›", "Next month", 1);
+    this.nextButton = this.arrow(header, "next", "Next month", 1);
   }
 
   private arrow(
     parent: HTMLElement,
-    glyph: string,
+    icon: ControlIcon,
     label: string,
     delta: number,
   ): HTMLButtonElement {
-    const button = parent.createEl("button", {
-      cls: "doms-calendar-arrow",
-      text: glyph,
-    });
-    button.type = "button";
-    button.setAttribute("aria-label", label);
+    const button = iconButton(parent, { icon, label, cls: "doms-calendar-arrow" });
     this.registerDomEvent(button, "click", () => this.step(delta));
     return button;
   }

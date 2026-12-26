@@ -8,14 +8,20 @@ import {
   type WeekDay,
 } from "../../data/dates";
 import { DatePickerModal } from "../../ui/date-picker-modal";
+import { iconButton } from "../../ui/icon";
 
-export interface SheetHeaderOptions {
+interface HeaderOptions {
   title: string;
+  onBack: () => void;
+}
+
+/** A sheet that logs a workout, so it has to say for which day. */
+interface DatedHeaderOptions extends HeaderOptions {
+  undated?: false;
   app: App;
   weekStart: WeekDay;
   /** The day the sheet opens on. Today, unless the flow already picked one. */
   date?: CivilDate;
-  onBack: () => void;
   /**
    * Fires after the user picks a different day. Drafts are keyed by workout and
    * date, so a change here has to move the draft rather than orphan it under the
@@ -24,8 +30,15 @@ export interface SheetHeaderOptions {
   onDateChange?: (date: CivilDate, previous: CivilDate) => void;
 }
 
+/** A sheet that logs nothing, such as "Create a day", and so has no date. */
+interface UndatedHeaderOptions extends HeaderOptions {
+  undated: true;
+}
+
+export type SheetHeaderOptions = DatedHeaderOptions | UndatedHeaderOptions;
+
 /**
- * Back, title, date — the row every logging sheet opens with (spec §4.2).
+ * Back, title, date — the row every sheet opens with (spec §4.2).
  *
  * The date lives here rather than next to the commit button because it is
  * context for the whole sheet, not a step in it: you decide *when* this workout
@@ -41,7 +54,7 @@ export class SheetHeader extends Component {
     private readonly options: SheetHeaderOptions,
   ) {
     super();
-    this.date = options.date ?? today();
+    this.date = (options.undated ? undefined : options.date) ?? today();
   }
 
   /** The day the sheet will log for. Today unless the user has said otherwise. */
@@ -53,15 +66,16 @@ export class SheetHeader extends Component {
     const header = this.parent.createDiv({ cls: "doms-sheet-header" });
     this.register(() => header.detach());
 
-    const back = header.createEl("button", {
+    const back = iconButton(header, {
+      icon: "back",
+      label: "Back to the week",
       cls: "doms-sheet-back",
-      text: "← Back",
     });
-    back.type = "button";
-    back.setAttribute("aria-label", "Back to the week");
     this.registerDomEvent(back, "click", () => this.options.onBack());
 
     header.createEl("h3", { cls: "doms-sheet-title", text: this.options.title });
+
+    if (this.options.undated) return;
 
     const date = header.createEl("button", { cls: "doms-sheet-date" });
     date.type = "button";
@@ -72,15 +86,18 @@ export class SheetHeader extends Component {
   }
 
   private openPicker(): void {
-    new DatePickerModal(this.options.app, {
+    const { options } = this;
+    if (options.undated) return;
+
+    new DatePickerModal(options.app, {
       selected: this.date,
-      weekStart: this.options.weekStart,
+      weekStart: options.weekStart,
       onPick: (picked) => {
         const previous = this.date;
         this.date = picked;
         this.paint();
         if (!isSameDate(picked, previous)) {
-          this.options.onDateChange?.(picked, previous);
+          options.onDateChange?.(picked, previous);
         }
       },
     }).open();

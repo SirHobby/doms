@@ -2,6 +2,7 @@ import { Component } from "obsidian";
 import { describeLastLift, prefillWeight, type LiftEntry } from "../../data/lifts";
 import type { MainLift } from "../../data/templates";
 import { formatWeight, WEIGHT_STEP, type WeightUnit } from "../../settings/units";
+import { iconButton } from "../../ui/icon";
 
 /**
  * One main lift on a logging sheet: squat, bench or deadlift.
@@ -125,15 +126,11 @@ export class LiftCard extends Component {
 
     const weightRow = root.createDiv({ cls: "doms-lift-weight" });
 
-    this.weightMinusEl = weightRow.createEl("button", {
+    this.weightMinusEl = iconButton(weightRow, {
+      icon: "less",
+      label: `${WEIGHT_STEP[unit]} ${unit} less on ${lift.name}`,
       cls: "doms-lift-weight-button",
-      text: "−",
     });
-    this.weightMinusEl.type = "button";
-    this.weightMinusEl.setAttribute(
-      "aria-label",
-      `${WEIGHT_STEP[unit]} ${unit} less on ${lift.name}`,
-    );
     this.registerDomEvent(this.weightMinusEl, "click", () =>
       this.nudgeWeight(-WEIGHT_STEP[unit]),
     );
@@ -153,34 +150,31 @@ export class LiftCard extends Component {
 
     weightRow.createSpan({ cls: "doms-lift-weight-unit", text: unit });
 
-    const weightPlus = weightRow.createEl("button", {
+    const weightPlus = iconButton(weightRow, {
+      icon: "more",
+      label: `${WEIGHT_STEP[unit]} ${unit} more on ${lift.name}`,
       cls: "doms-lift-weight-button",
-      text: "+",
     });
-    weightPlus.type = "button";
-    weightPlus.setAttribute("aria-label", `${WEIGHT_STEP[unit]} ${unit} more on ${lift.name}`);
     this.registerDomEvent(weightPlus, "click", () => this.nudgeWeight(WEIGHT_STEP[unit]));
 
     const controls = root.createDiv({ cls: "doms-lift-controls" });
 
-    this.removeEl = controls.createEl("button", {
+    this.removeEl = iconButton(controls, {
+      icon: "less",
+      label: `Remove the last set of ${lift.name}`,
       cls: "doms-lift-set-button",
-      text: "−",
     });
-    this.removeEl.type = "button";
-    this.removeEl.setAttribute("aria-label", `Remove the last set of ${lift.name}`);
     this.registerDomEvent(this.removeEl, "click", () => this.removeSet());
 
     this.countEl = controls.createSpan({ cls: "doms-lift-set-count" });
     this.countEl.setAttribute("role", "status");
     this.countEl.setAttribute("aria-labelledby", labelId);
 
-    this.addEl = controls.createEl("button", {
+    this.addEl = iconButton(controls, {
+      icon: "more",
+      label: `Add a set of ${lift.name}`,
       cls: "doms-lift-set-button",
-      text: "+",
     });
-    this.addEl.type = "button";
-    this.addEl.setAttribute("aria-label", `Add a set of ${lift.name}`);
     this.registerDomEvent(this.addEl, "click", () => this.addSet());
 
     this.syncInput();

@@ -14,6 +14,7 @@ import {
   type CivilDate,
   type WeekDay,
 } from "../data/dates";
+import { iconButton, type ControlIcon } from "./icon";
 
 export interface DatePickerOptions {
   /** Where the calendar opens, and which cell reads as chosen. */
@@ -101,24 +102,19 @@ export class DatePickerModal extends Modal {
   private renderHeader(parent: HTMLElement): void {
     const header = parent.createDiv({ cls: "doms-calendar-header" });
 
-    this.prevEl = this.arrow(header, "‹", "Previous month", -1);
+    this.prevEl = this.arrow(header, "previous", "Previous month", -1);
     this.labelEl = header.createDiv({ cls: "doms-calendar-label" });
     this.labelEl.setAttribute("role", "status");
-    this.nextEl = this.arrow(header, "›", "Next month", 1);
+    this.nextEl = this.arrow(header, "next", "Next month", 1);
   }
 
   private arrow(
     parent: HTMLElement,
-    glyph: string,
+    icon: ControlIcon,
     label: string,
     delta: number,
   ): HTMLButtonElement {
-    const button = parent.createEl("button", {
-      cls: "doms-calendar-arrow",
-      text: glyph,
-    });
-    button.type = "button";
-    button.setAttribute("aria-label", label);
+    const button = iconButton(parent, { icon, label, cls: "doms-calendar-arrow" });
     button.addEventListener("click", () => {
       const next = shiftMonth(this.year, this.month, delta);
       if (this.isOutOfRange(next.year, next.month)) return;

@@ -8,6 +8,7 @@ import {
 } from "../../data/content";
 import { seedStarterContent, type SeedMode } from "../../data/seed-content";
 import { ConfirmModal } from "../../ui/confirm-modal";
+import { renderIcon } from "../../ui/icon";
 import type DomsPlugin from "../../main";
 import { LinkCard, renderVideo } from "./link-card";
 
@@ -136,7 +137,7 @@ export class ContentPanel extends Component {
       const header = picker.createEl("button", { cls: "doms-picker-group" });
       header.type = "button";
       header.setAttribute("aria-expanded", String(open));
-      header.createSpan({ cls: "doms-picker-caret", text: "›" });
+      renderIcon(header, "expand", "doms-picker-caret");
       header.createSpan({ cls: "doms-picker-grouplabel", text: group.label });
       header.createSpan({
         cls: "doms-picker-groupcount",

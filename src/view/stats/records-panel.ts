@@ -6,6 +6,7 @@ import type {
   TrainingRecords,
 } from "../../data/records";
 import type { MuscleTotal } from "../../data/stats";
+import { renderIcon } from "../../ui/icon";
 import { formatMinutes } from "../week/duration-picker";
 
 export interface RecordsPanelOptions {
@@ -68,8 +69,7 @@ export class RecordsPanel extends Component {
     });
     button.type = "button";
     button.createSpan({ text: "View all records" });
-    const caret = button.createSpan({ cls: "doms-records-caret", text: "›" });
-    caret.setAttribute("aria-hidden", "true");
+    renderIcon(button, "expand", "doms-records-caret");
 
     const all = root.createDiv({ cls: "doms-records-all" });
     const paint = () => {

@@ -12,6 +12,7 @@ import {
 import type { LiftEntry } from "../../data/lifts";
 import type { LiftSets } from "../../data/types";
 import type { WeightUnit } from "../../settings/units";
+import { iconButton } from "../../ui/icon";
 import { LiftCard } from "./lift-card";
 import { MusclePickerModal } from "../../ui/muscle-picker-modal";
 import { SheetHeader } from "./sheet-header";
@@ -203,10 +204,11 @@ export class SessionSheet extends Component {
    * so it either went unlogged or got mashed into an unrelated group.
    */
   private renderAddCard(list: HTMLElement): void {
-    const add = list.createEl("button", { cls: "doms-stepper-add" });
-    add.type = "button";
-    add.setText("+");
-    add.setAttribute("aria-label", "Add another body part");
+    const add = iconButton(list, {
+      icon: "add",
+      label: "Add another body part",
+      cls: "doms-stepper-add",
+    });
     this.addEl = add;
 
     this.registerDomEvent(add, "click", () => {

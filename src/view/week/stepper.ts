@@ -1,4 +1,5 @@
 import { Component } from "obsidian";
+import { iconButton, type ControlIcon } from "../../ui/icon";
 
 export interface StepperOptions {
   label: string;
@@ -73,39 +74,33 @@ export class Stepper extends Component {
     // an extra row is a normal row, it just was not on the plan.
     if (this.options.onRemove) {
       row.addClass("is-extra");
-      const remove = head.createEl("button", {
+      const remove = iconButton(head, {
+        icon: "remove",
+        label: `Remove ${this.options.label}`,
         cls: "doms-stepper-remove",
-        text: "×",
       });
-      remove.type = "button";
-      remove.setAttribute("aria-label", `Remove ${this.options.label}`);
       this.registerDomEvent(remove, "click", () => this.options.onRemove?.());
     }
 
     const controls = row.createDiv({ cls: "doms-stepper-controls" });
-    this.minusEl = this.button(controls, "−", `One less set of ${this.options.label}`, -1);
+    this.minusEl = this.button(controls, "less", `One less set of ${this.options.label}`, -1);
 
     this.countEl = controls.createSpan({ cls: "doms-stepper-count" });
     this.countEl.setAttribute("role", "status");
     this.countEl.setAttribute("aria-labelledby", labelId);
 
-    this.plusEl = this.button(controls, "+", `One more set of ${this.options.label}`, 1);
+    this.plusEl = this.button(controls, "more", `One more set of ${this.options.label}`, 1);
 
     this.paint();
   }
 
   private button(
     parent: HTMLElement,
-    glyph: string,
+    icon: ControlIcon,
     label: string,
     delta: number,
   ): HTMLButtonElement {
-    const button = parent.createEl("button", {
-      cls: "doms-stepper-button",
-      text: glyph,
-    });
-    button.type = "button";
-    button.setAttribute("aria-label", label);
+    const button = iconButton(parent, { icon, label, cls: "doms-stepper-button" });
     this.registerDomEvent(button, "click", () => this.nudge(delta));
     return button;
   }
