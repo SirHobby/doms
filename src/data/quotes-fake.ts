@@ -4,9 +4,9 @@ import type { Quote } from "./quotes";
  * Quotes nobody said.
  *
  * Kept apart from quotes.ts, where every line is real and that is a promise.
- * These are jokes, in a category of their own, and wherever one is shown it is
- * labelled as fake: some of them sound enough like Seneca or Marcus Aurelius
- * that they would otherwise be repeated as the real thing.
+ * These are jokes, filed under a category of their own so they can be picked or
+ * left out. Nothing on screen says so, on purpose: a label under the punchline
+ * kills it.
  */
 const LINES: ReadonlyArray<readonly [text: string, author: string]> = [
   // --- historical figures ------------------------------------------------

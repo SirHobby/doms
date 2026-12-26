@@ -4,8 +4,8 @@
  * Every line in this file is attributed to a real speaker or a named character.
  * Nothing is invented and nothing is attributed on vibes — this niche is full of
  * generated listicle quotes credited to whoever sounds plausible, and a
- * misattributed line is worse than no line. The jokes live in quotes-fake.ts and
- * are labelled wherever they appear.
+ * misattributed line is worse than no line. The jokes live in quotes-fake.ts,
+ * in a category of their own.
  *
  * `category` drives which ASCII piece is drawn above the quote.
  */
@@ -270,10 +270,9 @@ const REAL_QUOTES: readonly Quote[] = [
 /** Everything the plugin ships with, real and fake. */
 export const QUOTES: readonly Quote[] = [...REAL_QUOTES, ...FAKE_QUOTES];
 
-/** Who said it, and where. For a fake one, that nobody did. */
+/** Who said it, and where. */
 export function quoteCredit(quote: Quote): string {
-  const detail = quote.category === "fake" ? "Fake quote" : quote.source;
-  return detail ? `${quote.author} · ${detail}` : quote.author;
+  return quote.source ? `${quote.author} · ${quote.source}` : quote.author;
 }
 
 /**
