@@ -1,5 +1,11 @@
 import { formatWeight, type WeightUnit } from "../settings/units";
-import { compareDates, formatShortDate, type CivilDate } from "./dates";
+import {
+  compareDates,
+  formatShortDate,
+  isInRange,
+  type CivilDate,
+  type DateRange,
+} from "./dates";
 import { findMainLift, isMainLiftId, MAIN_LIFTS, type MainLiftId } from "./templates";
 import type { LiftSets, SessionRecord } from "./types";
 
@@ -171,16 +177,24 @@ export function prefillWeight(entry: LiftEntry | null): number | null {
 /** A target bar weight per main lift. Absent means no goal has been set. */
 export type LiftGoals = Partial<Record<MainLiftId, number>>;
 
+/**
+ * One lift, read over a range. What you did in the range (entries, sessions,
+ * totalSets, averageWeight) follows it. What you are capable of (best, latest,
+ * change, toGoal) is always read from the full history, because a PR set last
+ * year is still your PR.
+ */
 export interface LiftSummary {
   id: MainLiftId;
   name: string;
   short: string;
   unit: WeightUnit;
+  /** Only the sessions in the range. Empty does not mean never lifted. */
   entries: LiftEntry[];
   sessions: number;
   totalSets: number;
   /** Heaviest set ever recorded. */
   best: number;
+  /** When that was. Null only for a lift that has never been logged. */
   bestDate: CivilDate | null;
   /** Top set of the most recent session. */
   latest: number;
@@ -191,7 +205,7 @@ export interface LiftSummary {
    */
   change: number | null;
   /**
-   * Mean weight across every set ever logged, warm-ups included. It answers
+   * Mean weight across every set in the range, warm-ups included. It answers
    * "what do I actually spend my time under" rather than "what can I peak at",
    * which the PR already covers.
    */
@@ -206,30 +220,41 @@ export interface LiftSummary {
   toGoal: number | null;
 }
 
+/**
+ * Pass every session there is, and the days to count as `within`. A list that
+ * is already filtered would lose the PR along with the sessions.
+ */
 export function summarizeLift(
   sessions: readonly SessionRecord[],
   liftId: MainLiftId,
   unit: WeightUnit,
   goal: number | null = null,
+  within: DateRange | null = null,
 ): LiftSummary {
   const lift = findMainLift(liftId);
-  const entries = liftHistory(sessions, liftId);
+  const history = liftHistory(sessions, liftId);
+  const entries = within
+    ? history.filter((entry) => isInRange(entry.date, within))
+    : history;
 
   let best = 0;
   let bestDate: CivilDate | null = null;
-  let totalSets = 0;
-  let totalVolume = 0;
-  for (const entry of entries) {
-    totalSets += entry.sets;
-    totalVolume += entry.volume;
+  for (const entry of history) {
     if (entry.topSet > best) {
       best = entry.topSet;
       bestDate = entry.date;
     }
   }
 
-  const latest = entries[entries.length - 1] ?? null;
-  const previous = entries[entries.length - 2] ?? null;
+  let totalSets = 0;
+  let totalVolume = 0;
+  for (const entry of entries) {
+    totalSets += entry.sets;
+    totalVolume += entry.volume;
+  }
+
+  const latest = history[history.length - 1] ?? null;
+  const previous = history[history.length - 2] ?? null;
 
   return {
     id: liftId,
@@ -260,9 +285,10 @@ export function summarizeLifts(
   sessions: readonly SessionRecord[],
   unit: WeightUnit,
   goals: LiftGoals = {},
+  within: DateRange | null = null,
 ): LiftSummary[] {
   return MAIN_LIFTS.map((lift) =>
-    summarizeLift(sessions, lift.id, unit, goals[lift.id] ?? null),
+    summarizeLift(sessions, lift.id, unit, goals[lift.id] ?? null, within),
   );
 }
 

@@ -18,7 +18,7 @@ Counting is saved as you go. Put your phone away between sets, switch to another
 
 Forgot yesterday? Every logging screen carries a date, so you can put the session on the day it actually happened. **Log a custom workout** at the bottom of the Week tab covers anything your routine didn't ask for: a missed session, an extra one, or something that fits no template at all. Pick the body parts you trained and log it; change the date in the header if it wasn't today. Backdating reaches 30 days, and a backdated session counts fully toward that week's totals, completion and streak.
 
-**Stats**: sessions, current and best week streak, total sets, a month-by-month activity calendar, and **this week's sets** for each body part against what your routine asks of it, as a bar you can watch move.
+**Stats**: current and best week streak, then a time range, **MTD**, **YTD** or **All time**, over your sessions, total sets, main lifts and training, with the exact dates it covers written underneath. It opens on the current year every time. Training is your **top 5** body parts by sets, your **bottom 5** with how long ago you last trained each, and **View all records** for the rest: every body part, rehab included, and every activity from runs to pickleball. Under those, a month-by-month activity calendar and **this week's sets** for each body part against what your routine asks of it, as a bar you can watch move. Your streak, the calendar and this week never change with the range, so a new year starts your totals fresh and leaves your streak alone.
 
 **Ideas**: a browsable exercise library across 20 categories, with technique videos. Grouped and collapsed by default, so it opens as a short list rather than a wall of tabs.
 
@@ -52,7 +52,7 @@ Each session records the routine you were following at the time, so switching la
 
 It is the only routine that goes beyond sets. Squat, bench press and deadlift each log the weight on the bar for every set, in the order you did them. Still no reps, because sets are what this app counts. Just the one extra number a main lift needs.
 
-Those sets count toward your muscle volume exactly like any other set, so targets and the calendar keep working without a second system to reconcile. The weights get their own read-out on the **Stats** tab: a chart of your top set over time, and four numbers under it: your PR, how far it is from your goal, your average weight per set, and total sets logged.
+Those sets count toward your muscle volume exactly like any other set, so targets and the calendar keep working without a second system to reconcile. The weights get their own read-out on the **Stats** tab: your PR and how far it is from your goal, which are always all time, then a chart of your top set, your average weight per set and total sets logged, over the time range you picked.
 
 **Settings → Plan** picks pounds or kilograms and holds a goal per lift. Every session note stamps the unit it was written in, so changing the unit later never reinterprets a number you already logged, and a goal is optional: leave it empty and the card simply says so.
 

@@ -1,12 +1,12 @@
 import { Component } from "obsidian";
-import { formatShortDate } from "../../data/dates";
+import { formatFullDate } from "../../data/dates";
 import type { LiftSummary } from "../../data/lifts";
 import { formatWeight } from "../../settings/units";
 import { LiftChart } from "./lift-chart";
 
 /**
- * The "Main lifts" section of the Stats tab: one chart per lift with its
- * numbers underneath.
+ * The "Main lifts" section of the Stats tab: one card per lift, with the PR
+ * and the goal first, then a chart and the work done over the time range.
  *
  * Shown whenever the vault holds any lift history at all, not only while the
  * powerlifting plan is selected — switching away from a routine should never
@@ -14,6 +14,11 @@ import { LiftChart } from "./lift-chart";
  */
 export interface LiftPanelOptions {
   summaries: readonly LiftSummary[];
+  /**
+   * Names the range the summaries were read over, e.g. "Year to date". Absent
+   * when they cover everything, and then one "All time" heads the whole card.
+   */
+  rangeName?: string | null;
 }
 
 export class LiftPanel extends Component {
@@ -44,8 +49,39 @@ export class LiftPanel extends Component {
     // All three lifts render even with nothing logged: a new powerlifting
     // user should see what will be tracked, not just the ones already
     // touched. A chart of zeros would misreport that as a session.
-    if (summary.entries.length === 0) {
+    if (summary.bestDate === null) {
       card.createDiv({ cls: "doms-empty", text: "Nothing logged yet." });
+      return;
+    }
+
+    const stats = card.createDiv({ cls: "doms-lift-stats" });
+
+    // Four numbers, in the order they get asked about: what can I lift, how
+    // far off the target am I, what do I actually work at, how much have I
+    // done. The PR leads — on a plan built around three lifts it is the
+    // number the whole routine is pointed at.
+    //
+    // The first two never follow the time range, so they sit under their own
+    // heading: a PR is all time by definition, and one that vanished on
+    // January 1 would be wrong. It carries its year for the same reason.
+    this.scope(stats, "All time");
+    const allTime = stats.createDiv({ cls: "doms-lift-numbers" });
+    this.stat(
+      allTime,
+      formatWeight(summary.best, summary.unit),
+      `PR · ${formatFullDate(summary.bestDate)}`,
+    );
+    const goal = describeGoal(summary);
+    this.stat(allTime, goal.text, goal.label, goal.cls);
+
+    const { rangeName } = this.options;
+    if (rangeName) this.scope(stats, rangeName);
+
+    if (summary.entries.length === 0) {
+      stats.createDiv({
+        cls: "doms-empty",
+        text: "Nothing logged in this range.",
+      });
       return;
     }
 
@@ -55,32 +91,23 @@ export class LiftPanel extends Component {
     // and told the reader nothing they could act on. The console gets the
     // error, which is where a fix would start from anyway.
     try {
-      this.addChild(new LiftChart(card, { summary }));
+      this.addChild(new LiftChart(stats, { summary }));
     } catch (error) {
       console.error("D.O.M.S: lift chart failed to draw", error);
     }
 
-    const stats = card.createDiv({ cls: "doms-lift-stats" });
-
-    // Four numbers, in the order they get asked about: what can I lift, how
-    // far off the target am I, what do I actually work at, how much have I
-    // done. The PR leads — on a plan built around three lifts it is the
-    // number the whole routine is pointed at.
+    const inRange = stats.createDiv({ cls: "doms-lift-numbers" });
     this.stat(
-      stats,
-      formatWeight(summary.best, summary.unit),
-      summary.bestDate ? `PR · ${formatShortDate(summary.bestDate)}` : "PR",
-    );
-
-    const goal = describeGoal(summary);
-    this.stat(stats, goal.text, goal.label, goal.cls);
-
-    this.stat(
-      stats,
+      inRange,
       formatWeight(summary.averageWeight, summary.unit),
       "Average per set",
     );
-    this.stat(stats, String(summary.totalSets), "Total sets");
+    this.stat(inRange, String(summary.totalSets), "Total sets");
+  }
+
+  /** Says which stretch of time the numbers under it cover. */
+  private scope(parent: HTMLElement, text: string): void {
+    parent.createDiv({ cls: "doms-lift-scope", text });
   }
 
   private stat(

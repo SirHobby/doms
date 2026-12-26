@@ -1,12 +1,15 @@
 import {
   CivilDate,
+  compareDates,
   dayIndexInWeek,
   daysInMonth,
   formatIsoDate,
+  isInRange,
   monthLabel,
   today,
   weekdayLabels,
   weekKeyFor,
+  type DateRange,
 } from "./dates";
 import type { SessionRecord } from "./types";
 import { muscleLabel, muscleRank, type MuscleGroup } from "./muscles";
@@ -19,24 +22,86 @@ import { trackedTargets } from "./volume";
  */
 export type StatsOptions = DeriveOptions;
 
+/** What the selector on the Stats tab can show, in the order it shows them. */
+export const STATS_RANGES = ["mtd", "ytd", "all"] as const;
+
+export type StatsRange = (typeof STATS_RANGES)[number];
+
+/** The current year. Not a setting: the tab opens here every time. */
+export const DEFAULT_STATS_RANGE: StatsRange = "ytd";
+
+/**
+ * The days a range covers. Calendar dates, never weeks, so January 1 starts a
+ * new year even in the middle of a training week.
+ *
+ * Month and year to date end today, which leaves out a note dated ahead. All
+ * time stretches to include one, because "all" that skips a session is not all.
+ */
+export function rangeDates(
+  range: StatsRange,
+  history: readonly SessionRecord[],
+  now: CivilDate = today(),
+): DateRange {
+  switch (range) {
+    case "mtd":
+      return { from: { ...now, day: 1 }, to: now };
+    case "ytd":
+      return { from: { year: now.year, month: 1, day: 1 }, to: now };
+    case "all": {
+      let from: CivilDate | null = null;
+      let to = now;
+      for (const { date } of history) {
+        if (!from || compareDates(date, from) < 0) from = date;
+        if (compareDates(date, to) > 0) to = date;
+      }
+      return { from: from ?? now, to };
+    }
+  }
+}
+
+/**
+ * Private on purpose. Everything exported here takes the full history plus the
+ * days to count, and does its own filtering, so no caller ever holds a filtered
+ * list that it could hand to a streak by mistake.
+ */
+function sessionsWithin(
+  history: readonly SessionRecord[],
+  within: DateRange | null,
+): readonly SessionRecord[] {
+  if (!within) return history;
+  return history.filter((session) => isInRange(session.date, within));
+}
+
 export interface StatsSummary {
+  /** Sessions and sets inside the range asked for. */
   totalSessions: number;
   totalSets: number;
+  /** Always read from the full history, whatever the range. */
   currentStreak: number;
   bestStreak: number;
 }
 
+/**
+ * The headline numbers. Pass every session there is and say which days to count
+ * with `within`; never pass a list that is already filtered.
+ *
+ * Streaks ignore `within`. They are counted in whole weeks, and a range starts
+ * on a date: cutting history at January 1 would leave half of the week that
+ * straddles New Year, and reset everyone's streak along with it.
+ */
 export function summarize(
-  sessions: readonly SessionRecord[],
+  history: readonly SessionRecord[],
   options: StatsOptions,
   now: CivilDate = today(),
+  within: DateRange | null = null,
 ): StatsSummary {
-  const streaks = computeStreaks(sessions, options, now);
+  const streaks = computeStreaks(history, options, now);
+  const counted = sessionsWithin(history, within);
   let totalSets = 0;
-  for (const session of sessions) totalSets += session.totalSets;
+  for (const session of counted) totalSets += session.totalSets;
 
   return {
-    totalSessions: sessions.length,
+    totalSessions: counted.length,
     totalSets,
     currentStreak: streaks.current,
     bestStreak: streaks.best,
@@ -260,20 +325,40 @@ export interface MuscleTotal {
   muscle: MuscleGroup;
   label: string;
   sets: number;
+  /** Different days it was trained on. Two sessions in a day are one day. */
+  days: number;
+  last: CivilDate;
 }
 
-/** Cumulative sets per muscle, all time, biggest first. */
+/**
+ * Sets per muscle, biggest first, ties in alphabetical order of the id. All
+ * time unless `within` narrows it.
+ */
 export function cumulativeVolume(
-  sessions: readonly SessionRecord[],
+  history: readonly SessionRecord[],
+  within: DateRange | null = null,
 ): MuscleTotal[] {
-  const totals: Record<MuscleGroup, number> = {};
-  for (const session of sessions) {
-    for (const [muscle, count] of Object.entries(session.sets)) {
-      totals[muscle] = (totals[muscle] ?? 0) + count;
+  const totals = new Map<MuscleGroup, { sets: number; dates: Set<string>; last: CivilDate }>();
+  for (const { date, dateIso, sets } of sessionsWithin(history, within)) {
+    for (const [muscle, count] of Object.entries(sets)) {
+      let total = totals.get(muscle);
+      if (!total) {
+        total = { sets: 0, dates: new Set(), last: date };
+        totals.set(muscle, total);
+      }
+      total.sets += count;
+      total.dates.add(dateIso);
+      if (compareDates(date, total.last) > 0) total.last = date;
     }
   }
 
-  return Object.entries(totals)
-    .map(([muscle, sets]) => ({ muscle, label: muscleLabel(muscle), sets }))
+  return [...totals]
+    .map(([muscle, { sets, dates, last }]) => ({
+      muscle,
+      label: muscleLabel(muscle),
+      sets,
+      days: dates.size,
+      last,
+    }))
     .sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle));
 }

@@ -1,5 +1,5 @@
 import { App } from "obsidian";
-import { CivilDate, today, WeekDay } from "./dates";
+import { CivilDate, today, WeekDay, type DateRange } from "./dates";
 import type { WeightUnit } from "../settings/units";
 import {
   hasLiftHistory,
@@ -72,12 +72,19 @@ export class DomsData {
     return this.config().weightUnit;
   }
 
-  /** Main lift history across every session, whatever plan logged it. */
-  liftSummaries(): LiftSummary[] {
+  /**
+   * Main lift history across every session, whatever plan logged it.
+   *
+   * `within` is required because this reads the sessions itself: a caller that
+   * filters its own list and forgets to say so here would show all time lifts
+   * beside filtered totals.
+   */
+  liftSummaries(within: DateRange): LiftSummary[] {
     return summarizeLifts(
       this.sessions(),
       this.weightUnit,
       this.config().liftGoals,
+      within,
     );
   }
 

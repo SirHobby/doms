@@ -14,8 +14,7 @@ export interface BarListOptions {
 }
 
 /**
- * Horizontal bars, shared by the weekly hit rate and the all time volume
- * sections. Both are the same shape: a label, a proportion, a number.
+ * Horizontal bars for this week's sets: a label, a proportion, a number.
  */
 export class BarList extends Component {
   constructor(
