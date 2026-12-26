@@ -11,6 +11,7 @@ import {
   WeekDay,
 } from "./dates";
 import {
+  clampCustomSessions,
   findPlan,
   isCustomPlan,
   planTemplates,
@@ -24,14 +25,84 @@ import type { SessionRecord, SlotState, StreakState, WeekState } from "./types";
 export interface DeriveOptions {
   weekStart: WeekDay;
   templates: readonly Template[];
-  /** Decides how many slots the week has and which templates fill them. */
+  /**
+   * The routine in force now. It lays out the week's slots. How many days the
+   * week asks for comes from the plan it was run under, see `planForWeek`.
+   */
   plan: Plan;
-  /** The weekly bar on the custom plan, which has no slots to count. */
+  /** Target days on the custom plan, which has no slots to take it from. */
   customSessions: number;
 }
 
 /**
+ * Does a day with only "a different workout" on it (a hike, basketball) count
+ * as trained? The rule is "did you log a workout that day", so yes.
+ *
+ * This is the only place that decides. Set it to false and those workouts are
+ * still logged and listed, but their day stops counting.
+ */
+const DIFFERENT_WORKOUT_COUNTS: boolean = true;
+
+/**
+ * The days that count: distinct dates with at least one workout, whatever the
+ * workout was. Dates rather than sessions, so training twice in a day is one
+ * day, and turning up is what is measured rather than following the plan.
+ */
+function trainedDays(
+  sessions: readonly SessionRecord[],
+  templates: readonly Template[],
+): Set<string> {
+  const ignored = new Set(
+    DIFFERENT_WORKOUT_COUNTS
+      ? []
+      : templates.filter((t) => t.kind === "other").map((t) => t.id),
+  );
+  return new Set(
+    sessions.filter((s) => !ignored.has(s.templateId)).map((s) => s.dateIso),
+  );
+}
+
+/**
+ * How far along a week is, and whether it is complete.
+ *
+ * The one judge of both. The Week tab and the streak read it, so a week cannot
+ * look finished on the page and still break the streak.
+ *
+ * The plan supplies nothing but the target: its number of slots, or the user's
+ * own number on the custom routine. That number is the setting as it stands
+ * today, not one stamped per week: it is changed deliberately, and a history
+ * that disagreed with the setting in front of you would be harder to explain
+ * than one that moves with it.
+ */
+function weekProgress(
+  weekKey: string,
+  sessions: readonly SessionRecord[],
+  options: DeriveOptions,
+): Pick<WeekState, "requiredDone" | "requiredTotal" | "complete"> {
+  const plan = planForWeek(weekKey, sessions, options.plan);
+  // Clamped here as well as in settings: above seven no week could be finished.
+  const target = isCustomPlan(plan)
+    ? clampCustomSessions(options.customSessions)
+    : plan.slots.length;
+  const days = trainedDays(
+    sessions.filter((s) => s.weekKey === weekKey),
+    options.templates,
+  ).size;
+
+  return {
+    // Extra days never raise the bar, so they never read as "8 of 7" either.
+    requiredDone: Math.min(days, target),
+    requiredTotal: target,
+    complete: target > 0 && days >= target,
+  };
+}
+
+/**
  * Derives everything the Week tab needs from the raw session list.
+ *
+ * Two separate questions. Slots answer "what is next": a session fills a slot
+ * of its own template, so a push replaced by a rehab day stays open. Progress
+ * answers "how is the week going", and that is days trained (`weekProgress`).
  *
  * The `slot` field written to frontmatter is for external queries (Dataview,
  * Bases). It is deliberately *not* trusted here: required/bonus is recomputed
@@ -54,8 +125,10 @@ export function deriveWeekState(
   const otherSessions = all.filter((s) => otherIds.has(s.templateId));
   const inWeek = all.filter((s) => !otherIds.has(s.templateId));
 
+  const progress = weekProgress(weekKey, sessions, options);
+
   if (isCustomPlan(plan)) {
-    return customWeekState(inWeek, otherSessions, date, options);
+    return customWeekState(inWeek, otherSessions, date, options, progress);
   }
 
   const claimed = new Set<string>();
@@ -94,20 +167,18 @@ export function deriveWeekState(
     }
   }
 
-  const requiredDone = slots.filter((s) => s.done).length;
-
   return {
     weekKey,
     startIso: formatIsoDate(startOfWeek(date, weekStart)),
     endIso: formatIsoDate(endOfWeek(date, weekStart)),
     daysLeft: daysLeftInWeek(date, weekStart),
     slots,
-    requiredDone,
-    requiredTotal: slots.length,
-    complete: slots.length > 0 && requiredDone === slots.length,
+    ...progress,
     bonusSessions,
     otherSessions,
-    bonusUnlocked: slots.length > 0 && requiredDone === slots.length,
+    // Either way of being done. Someone who fits seven sessions into six days
+    // has nothing left to tap, and still needs a way to log a seventh day.
+    bonusUnlocked: progress.complete || slots.every((s) => s.done),
     volume,
     totalSets,
   };
@@ -135,26 +206,26 @@ export function sessionLabel(
 /**
  * The custom routine's week.
  *
- * There are no slots to match sessions against, so the bar is a count: do the
- * number of workouts you set yourself. Anything logged counts, whatever it was,
- * which is the point of choosing this routine. Sessions past the bar become
- * bonus, exactly as an extra session does on a prescribed plan — turning up more
- * never raises the bar (spec §2).
+ * There are no slots to match sessions against, so `slots` is simply the week's
+ * workouts in order, one each, and whatever does not fit is a bonus. It lists
+ * sessions while the progress counts days: two workouts on one day are both on
+ * the page and still one day.
  */
 function customWeekState(
   inWeek: readonly SessionRecord[],
   otherSessions: readonly SessionRecord[],
   date: CivilDate,
   options: DeriveOptions,
+  progress: ReturnType<typeof weekProgress>,
 ): WeekState {
-  const { weekStart, templates, customSessions } = options;
+  const { weekStart, templates } = options;
+  const listed = progress.requiredTotal;
 
   const ordered = [...inWeek].sort((a, b) => compareDates(a.date, b.date));
-  const counted = ordered.slice(0, customSessions);
 
   const slots: SlotState[] = [];
-  for (let i = 0; i < customSessions; i++) {
-    const session = counted[i] ?? null;
+  for (let i = 0; i < listed; i++) {
+    const session = ordered[i] ?? null;
     slots.push({
       templateId: session?.templateId ?? CUSTOM_TEMPLATE_ID,
       name: session ? sessionLabel(session, templates) : `Workout ${i + 1}`,
@@ -172,18 +243,14 @@ function customWeekState(
     }
   }
 
-  const requiredDone = counted.length;
-
   return {
     weekKey: weekKeyFor(date, weekStart),
     startIso: formatIsoDate(startOfWeek(date, weekStart)),
     endIso: formatIsoDate(endOfWeek(date, weekStart)),
     daysLeft: daysLeftInWeek(date, weekStart),
     slots,
-    requiredDone,
-    requiredTotal: customSessions,
-    complete: requiredDone >= customSessions,
-    bonusSessions: ordered.slice(customSessions),
+    ...progress,
+    bonusSessions: ordered.slice(listed),
     otherSessions: [...otherSessions],
     // Nothing to unlock: the custom routine offers one way to log and it is
     // available from the first session of the week.
@@ -226,7 +293,7 @@ export function planForWeek(
 }
 
 /**
- * Streaks count weeks with every required slot done, never consecutive days — a
+ * Streaks count weeks that reached their target days, never consecutive days: a
  * day based streak would punish the rest days the plan requires (spec §2).
  */
 export function computeStreaks(
@@ -277,10 +344,6 @@ export function computeStreaks(
 }
 
 /**
- * Counting distinct templates is not enough once a plan can ask for the same
- * one twice: a week with a single push day would otherwise look complete on
- * push/pull/legs. Counts have to be compared with multiplicity.
- *
  * Each week is judged against the plan it was logged under, so switching
  * routines never invalidates a week that was genuinely completed.
  */
@@ -288,57 +351,17 @@ function completeWeekKeys(
   sessions: readonly SessionRecord[],
   options: DeriveOptions,
 ): Set<string> {
-  const otherIds = new Set(
-    options.templates.filter((t) => t.kind === "other").map((t) => t.id),
-  );
-
-  const byWeek = new Map<string, Map<string, number>>();
-  // Gym sessions only, per week. "A different workout" never fills a slot and
-  // never counts toward the custom bar either — a hike is logged, not required.
-  const gymCount = new Map<string, number>();
-
+  // Grouped once, so a long history is not scanned again for every week in it.
+  const byWeek = new Map<string, SessionRecord[]>();
   for (const session of sessions) {
-    let counts = byWeek.get(session.weekKey);
-    if (!counts) {
-      counts = new Map<string, number>();
-      byWeek.set(session.weekKey, counts);
-    }
-    counts.set(session.templateId, (counts.get(session.templateId) ?? 0) + 1);
-
-    if (!otherIds.has(session.templateId)) {
-      gymCount.set(session.weekKey, (gymCount.get(session.weekKey) ?? 0) + 1);
-    }
+    const week = byWeek.get(session.weekKey);
+    if (week) week.push(session);
+    else byWeek.set(session.weekKey, [session]);
   }
 
   const complete = new Set<string>();
-  for (const [weekKey, counts] of byWeek) {
-    const weekPlan = planForWeek(weekKey, sessions, options.plan);
-
-    // The custom routine judges a week by how many times you turned up, not by
-    // which sessions they were.
-    //
-    // It is judged against the bar as it stands today, not one stamped per week:
-    // the number is the user's own, changed deliberately, and a history that
-    // disagreed with the setting in front of them would be harder to explain
-    // than one that moves with it.
-    if (isCustomPlan(weekPlan)) {
-      if ((gymCount.get(weekKey) ?? 0) >= options.customSessions) {
-        complete.add(weekKey);
-      }
-      continue;
-    }
-
-    const needed = new Map<string, number>();
-    for (const id of weekPlan.slots) needed.set(id, (needed.get(id) ?? 0) + 1);
-
-    let ok = needed.size > 0;
-    for (const [id, count] of needed) {
-      if ((counts.get(id) ?? 0) < count) {
-        ok = false;
-        break;
-      }
-    }
-    if (ok) complete.add(weekKey);
+  for (const [weekKey, week] of byWeek) {
+    if (weekProgress(weekKey, week, options).complete) complete.add(weekKey);
   }
   return complete;
 }

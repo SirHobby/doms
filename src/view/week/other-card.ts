@@ -9,12 +9,12 @@ export interface OtherCardOptions {
 }
 
 /**
- * "Log a different workout" — the fourth card on the Week tab.
+ * "Log a different workout" — the last card on the Week tab.
  *
- * Deliberately not a fourth required slot. §2 makes "three days is the bar" a
- * non-negotiable principle and says extra sessions must never raise it, so this
- * records activity without touching the 3-of-3 count or the streak. It is
- * always available, unlike the bonus affordance.
+ * Never a slot, because the plan did not ask for it, but its day counts toward
+ * the week and the streak like any other day with a workout on it. That choice
+ * lives in one place, DIFFERENT_WORKOUT_COUNTS in week-state.ts. It is always
+ * available, unlike the bonus affordance.
  */
 export class OtherCard extends Component {
   constructor(

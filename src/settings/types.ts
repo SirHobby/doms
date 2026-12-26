@@ -79,8 +79,8 @@ export interface DomsSettings {
   planId: string;
   weekStart: WeekDay;
   /**
-   * The weekly bar on the custom routine, which prescribes no sessions of its
-   * own. Ignored by every other plan, but kept when you switch away and back
+   * Target days a week on the custom routine, which prescribes no sessions of
+   * its own. Ignored by every other plan, but kept when you switch away and back
    * rather than reset, because it is a preference, not plan state.
    */
   customSessions: number;

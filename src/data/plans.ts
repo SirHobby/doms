@@ -21,9 +21,8 @@ export interface Plan {
   /** Template ids, in suggested order. Repeats are meaningful. Empty if custom. */
   slots: string[];
   /**
-   * A custom routine prescribes nothing. There are no slots to fill, so the
-   * week's bar is a *count* of sessions the user sets themselves, and any
-   * workout logged counts toward it whatever it was.
+   * A custom routine prescribes nothing. There are no slots to take a target
+   * from, so the number of days a week is one the user sets themselves.
    *
    * The bar still exists, because it is the whole product thesis: the metric
    * that matters is whether you turned up as often as you said you would.
@@ -44,9 +43,12 @@ export const CUSTOM_PLAN_ID = "custom";
 
 export const POWERLIFTING_PLAN_ID = PL_ID;
 
-/** Bounds on the custom weekly count. One a week, up to two a day. */
+/**
+ * Bounds on the custom target, in days a week. It was sessions once, up to
+ * fourteen, so a stored value can be higher. Seven is all a week can hold.
+ */
 export const MIN_CUSTOM_SESSIONS = 1;
-export const MAX_CUSTOM_SESSIONS = 14;
+export const MAX_CUSTOM_SESSIONS = 7;
 export const DEFAULT_CUSTOM_SESSIONS = 3;
 
 export function clampCustomSessions(value: unknown): number {
@@ -68,7 +70,7 @@ export const PLANS: readonly Plan[] = [
     id: DEFAULT_PLAN_ID,
     name: "Three days a week",
     description:
-      "Upper, lower, full body. Three sessions is the whole bar; anything else is a bonus.",
+      "Upper, lower, full body. Three days is the whole bar; anything else is a bonus.",
     slots: ["upper", "lower", "full"],
     catchUpTemplateId: "full",
   },
@@ -90,7 +92,7 @@ export const PLANS: readonly Plan[] = [
     id: CUSTOM_PLAN_ID,
     name: "Custom",
     description:
-      "No prescribed sessions. Build each workout from the body parts you trained, and set your own number of sessions a week.",
+      "No prescribed sessions. Build each workout from the body parts you trained, and set your own number of days a week.",
     slots: [],
     custom: true,
   },

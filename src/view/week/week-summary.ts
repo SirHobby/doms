@@ -1,7 +1,7 @@
 import { Component } from "obsidian";
 import type { StreakState, WeekState } from "../../data/types";
 
-/** Status line and slot pips (spec §4.1). */
+/** Status line and one pip per target day (spec §4.1). */
 export class WeekSummary extends Component {
   constructor(
     private readonly parent: HTMLElement,
@@ -23,7 +23,7 @@ export class WeekSummary extends Component {
     const { requiredDone, requiredTotal, daysLeft } = this.week;
 
     const parts = [
-      `${requiredDone} of ${requiredTotal} done`,
+      `${requiredDone} of ${requiredTotal} ${requiredTotal === 1 ? "day" : "days"}`,
       `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`,
     ];
 
@@ -37,12 +37,13 @@ export class WeekSummary extends Component {
 
   private renderPips(root: HTMLElement): void {
     const pips = root.createDiv({ cls: "doms-pips" });
-    // The status line already says "1 of 3 done"; the pips repeat it visually.
+    // The status line already says "1 of 3 days"; the pips repeat it visually.
     pips.setAttribute("aria-hidden", "true");
 
-    for (const slot of this.week.slots) {
+    const { requiredDone, requiredTotal } = this.week;
+    for (let day = 0; day < requiredTotal; day++) {
       const pip = pips.createDiv({ cls: "doms-pip" });
-      pip.toggleClass("is-done", slot.done);
+      pip.toggleClass("is-done", day < requiredDone);
     }
   }
 }

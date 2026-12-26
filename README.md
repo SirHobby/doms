@@ -10,7 +10,9 @@ Your training history is plain markdown in your own vault. If this plugin disapp
 
 ## What it does
 
-**Week**: your routine as a set of slots. Tap one, count your sets as you go, log it. One tap logs the whole session as planned if you did exactly that. Trained something the session doesn't list? Tap **+** to add any body part (abs after push day, grip work, whatever it was) and it logs like the rest.
+**Week**: your routine as a set of slots, and how many days you have trained. A day counts once you log any workout on it. Your routine only sets how many days make a complete week, so if your shoulder hurts and you do rehab in place of push, the day still counts and your streak carries on. The push stays on the page as a slot you have not filled, and two workouts in one day are still one day.
+
+Tap a slot, count your sets as you go, log it. One tap logs the whole session as planned if you did exactly that. Trained something the session doesn't list? Tap **+** to add any body part (abs after push day, grip work, whatever it was) and it logs like the rest.
 
 Counting is saved as you go. Put your phone away between sets, switch to another note, come back tomorrow. The workout is still there, marked **In progress** on its card, with **Continue** and **Discard**. Nothing reaches your log until you commit it, so undo stays a single deleted file.
 
@@ -34,7 +36,7 @@ Forgot yesterday? Every logging screen carries a date, so you can put the sessio
 | **Powerlifting, seven days** | Bench ×2 · Pull ×2 · Squat · Deadlift · Cardio | ~86 |
 | **Custom** | Nothing prescribed, you set the number | your call |
 
-On **Custom** there are no preset workouts. Build each session from the body parts you actually trained, and set your own bar for the week in settings. Any workout you log counts toward it, whatever it was, and, as on every other routine, extra sessions are a bonus that never raises the bar.
+On **Custom** there are no preset workouts. Build each session from the body parts you actually trained, and set your own number of days a week in settings, from one to seven. As on every other routine, any workout makes its day count, and extra days are a bonus that never raises the bar.
 
 Weekly volume targets are **derived from whichever routine you pick**, never hardcoded, so a perfectly executed week never reads as a failure. Push / pull / legs is sized so every tracked body part lands on twelve sets a week: six gym days should deliver more than three.
 
@@ -56,13 +58,13 @@ Those sets count toward your muscle volume exactly like any other set, so target
 
 ## Cardio and duration
 
-Cardio, and any "different workout", can carry how long it took: 20, 30, 45, 60 or 90 minutes, or a number of your own. It is optional everywhere: skip it and the session logs exactly as it always did.
+Cardio, and any "different workout" (a hike, a game of basketball), makes its day count like any other. Both can carry how long they took: 20, 30, 45, 60 or 90 minutes, or a number of your own. That is optional everywhere: skip it and the session logs exactly as it always did.
 
 Duration feeds the same intensity reading sets do: a day is scored by whichever is heavier, its set count or its time on the clock, so a two hour hike no longer paints the same faint square on the month calendar as a ten minute walk.
 
 ## Changing routine
 
-Each session records the routine you were following at the time, so switching later leaves past weeks judged by what you actually did. Switching mid-week offers to hold off until the next one starts, so a week you are partway through does not suddenly read as unstarted.
+Each session records the routine you were following at the time, so switching later leaves past weeks judged by what you actually did. Switching mid-week offers to hold off until the next one starts. Switch right away and the days you trained still count, but the slots change under you, and the week keeps its old number of days until most of its workouts are logged under the new routine.
 
 ## Your data
 

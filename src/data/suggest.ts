@@ -24,8 +24,11 @@ export function isSecondHalfOfWeek(week: WeekState): boolean {
 }
 
 /**
- * "Behind" scales with the plan: under half the week's slots done. On the
+ * "Behind" scales with the plan: under half the week's days trained. On the
  * three day plan that is the original "fewer than two".
+ *
+ * Days, not slots: two custom workouts leave every slot open, but that week
+ * needs one more day, not rescuing.
  */
 function isBehind(week: WeekState): boolean {
   return week.requiredDone < week.requiredTotal / 2;

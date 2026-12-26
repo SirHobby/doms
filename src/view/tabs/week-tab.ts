@@ -150,9 +150,9 @@ export class WeekTab extends DomsTab {
     this.mount(
       new BonusCard(body, {
         unlocked: week.bonusUnlocked,
-        requiredTotal: week.requiredTotal,
         templates: bonusTemplatesFor(data.plan, data.templates),
         existing: week.bonusSessions,
+        nameOf: (session) => sessionLabel(session, data.templates),
         onOpen: (templateId) => this.showSheet(templateId),
       }),
     );
@@ -162,8 +162,9 @@ export class WeekTab extends DomsTab {
 
   /**
    * The custom routine has no slots to fill, so the week reads as what you have
-   * actually done plus one way to add to it. Sessions past the bar still show —
-   * turning up more than you promised should not make a workout disappear.
+   * actually done plus one way to add to it. Every session shows, including a
+   * second one on the same day and any past the bar — turning up more than you
+   * promised should not make a workout disappear.
    */
   private renderCustomWeek(body: HTMLElement, week: WeekState): void {
     const { data } = this.context.plugin;
@@ -460,8 +461,8 @@ export class WeekTab extends DomsTab {
     streaks: StreakState,
     streakBefore: number,
   ): void {
-    // Milestone scaling (spec §4.3): the third slot of the week and a streak
-    // extension each get their own variant.
+    // Milestone scaling (spec §4.3): reaching the week's target days and a
+    // streak extension each get their own variant.
     let tier: CelebrationTier = "session";
     let detail: string | undefined;
 
@@ -471,7 +472,8 @@ export class WeekTab extends DomsTab {
     } else if (week.complete) {
       tier = "week";
       // The bar is whatever the routine asks for, which is not always three.
-      detail = `${week.requiredTotal} of ${week.requiredTotal}.`;
+      const days = week.requiredTotal === 1 ? "day" : "days";
+      detail = `${week.requiredTotal} of ${week.requiredTotal} ${days}.`;
     }
 
     const { plugin } = this.context;

@@ -15,7 +15,7 @@ export interface DayCardOptions {
  *
  * Rendered like a prescribed slot because it does the same job — tap it, count,
  * log — but it is never required. On the custom routine the bar is a number of
- * sessions, so a day you did not do this week is simply one you did not do.
+ * days, so a day you did not do this week is simply one you did not do.
  */
 export class DayCard extends Component {
   constructor(

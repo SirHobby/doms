@@ -5,23 +5,23 @@ import type { SessionRecord } from "../../data/types";
 
 export interface BonusCardOptions {
   unlocked: boolean;
-  /** How many slots the active plan asks for. Not always three. */
-  requiredTotal: number;
   templates: readonly Template[];
-  /** Bonus sessions already logged this week. */
+  /** Sessions already logged this week that fill no slot. */
   existing: readonly SessionRecord[];
+  /** What to call one of them. */
+  nameOf: (session: SessionRecord) => string;
   onOpen: (templateId: string) => void;
 }
 
 /**
- * The bonus affordance (spec §4.1): one item, not a fourth requirement, hidden
- * behind the three required slots.
+ * The bonus affordance (spec §4.1): one item, not another requirement, hidden
+ * until the week is complete or every slot is filled.
  *
- * Note the spec has a wrinkle here. §2 says a repeated slot logs the second
- * session as a bonus, but §4.1 says bonus is hidden until all three are done —
- * so a bonus session can exist while the affordance is still locked. Resolution
- * taken: the *button* stays locked, but any bonus session that already exists
- * is always shown. Hiding a session the user logged would look like data loss.
+ * Sessions that fill no slot can exist while it is still locked: a rehab day in
+ * place of push, or a second push. The *button* stays locked, but they are
+ * always shown, since hiding a session the user logged would look like data
+ * loss. They go by their own name, not "Bonus session": the day behind one may
+ * be a day the week needed.
  */
 export class BonusCard extends Component {
   constructor(
@@ -39,7 +39,10 @@ export class BonusCard extends Component {
       const day = DAY_NAMES[dayOfWeek(session.date)];
       const row = root.createDiv({ cls: "doms-slot doms-slot-done" });
       row.createSpan({ cls: "doms-slot-check", text: "★" });
-      row.createSpan({ cls: "doms-slot-name", text: "Bonus session" });
+      row.createSpan({
+        cls: "doms-slot-name",
+        text: this.options.nameOf(session),
+      });
       row.createSpan({
         cls: "doms-slot-meta",
         text: `${day} · ${session.totalSets} sets`,
@@ -55,9 +58,7 @@ export class BonusCard extends Component {
     card.createSpan({ cls: "doms-bonus-title", text: "Bonus session" });
     card.createSpan({
       cls: "doms-bonus-hint",
-      // The bar is whatever the plan asks for. "All three" was only ever right
-      // on the three day routine.
-      text: `Unlocks after all ${this.options.requiredTotal}`,
+      text: "Unlocks when your week is complete",
     });
   }
 

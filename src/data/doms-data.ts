@@ -25,7 +25,7 @@ export interface DataConfig {
   root: string;
   weekStart: WeekDay;
   planId: string;
-  /** The weekly bar on the custom plan. Ignored by every other plan. */
+  /** Target days a week on the custom plan. Ignored by every other plan. */
   customSessions: number;
   /** Days the user built on the custom plan. */
   customDays: readonly CustomDay[];

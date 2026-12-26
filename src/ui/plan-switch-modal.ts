@@ -24,6 +24,8 @@ export interface PlanSwitchOptions {
   to: Plan;
   /** Sessions already logged in the current week under the outgoing plan. */
   sessionsThisWeek: number;
+  /** Days the current week asks for, which an immediate switch leaves alone. */
+  targetThisWeek: number;
   /** Total sessions on disk, for the reassurance line. */
   totalSessions: number;
   /** ISO date the next week begins, e.g. "2026-09-14". */
@@ -114,7 +116,7 @@ export class PlanSwitchModal extends Modal {
    * their history, not for an essay about it.
    */
   private bodyPoints(): string[] {
-    const { from, to, sessionsThisWeek, totalSessions } = this.options;
+    const { from, to, sessionsThisWeek, targetThisWeek, totalSessions } = this.options;
     const sessionsWord = (n: number) => `session${n === 1 ? "" : "s"}`;
 
     const points = [
@@ -126,7 +128,8 @@ export class PlanSwitchModal extends Modal {
     if (sessionsThisWeek > 0) {
       points.push(
         `${sessionsThisWeek} ${sessionsWord(sessionsThisWeek)} logged this week under ${from.name}.`,
-        `Switch now and this week re-reads as 0 of ${to.slots.length}. Nothing is deleted.`,
+        `Switch now and every day you trained this week still counts.`,
+        `This week keeps its ${targetThisWeek} day target until most of its workouts are logged under ${to.name}.`,
         `Start next week and ${to.name} takes over ${this.nextWeekLabel()}.`,
       );
     } else {

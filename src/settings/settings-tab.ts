@@ -85,7 +85,7 @@ export class DomsSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Week start day")
       .setDesc(
-        "The week boundary is fixed, not a rolling seven day window. The reset is what makes three sessions feel completable.",
+        "The week boundary is fixed, not a rolling seven day window. The reset is what makes three days feel completable.",
       )
       .addDropdown((dropdown) => {
         DAY_NAMES.forEach((name, index) => {
@@ -115,11 +115,14 @@ export class DomsSettingTab extends PluginSettingTab {
 
     const date = today();
     const weekStart = this.plugin.settings.weekStart;
-    // Computed against the plan still in force, so this is exactly "what the
-    // outgoing routine sees as done this week".
+    // Computed against the plan still in force, so this is exactly how the week
+    // stands under the outgoing routine. Every session counts here, a different
+    // workout included, because its day counts toward the week.
     const week = this.plugin.data.weekState(date);
     const sessionsThisWeek =
-      week.slots.filter((slot) => slot.done).length + week.bonusSessions.length;
+      week.slots.filter((slot) => slot.done).length +
+      week.bonusSessions.length +
+      week.otherSessions.length;
 
     const nextWeekStart = addDays(startOfWeek(date, weekStart), 7);
     const nextWeekKey = weekKeyFor(nextWeekStart, weekStart);
@@ -128,6 +131,7 @@ export class DomsSettingTab extends PluginSettingTab {
       from,
       to,
       sessionsThisWeek,
+      targetThisWeek: week.requiredTotal,
       totalSessions: this.plugin.data.sessions().length,
       nextWeekStartIso: formatIsoDate(nextWeekStart),
       nextWeekKey,
@@ -264,16 +268,16 @@ export class DomsSettingTab extends PluginSettingTab {
   }
 
   /**
-   * The custom routine's only prescription: how many times a week you intend to
+   * The custom routine's only prescription: how many days a week you intend to
    * turn up. Everything the plugin does with a week — the pips, the streak, the
    * celebration tiers — needs a number to compare against, and on this plan
    * there are no slots to count.
    */
   private renderCustomSessions(containerEl: HTMLElement): void {
     new Setting(containerEl)
-      .setName("Sessions a week")
+      .setName("Days a week")
       .setDesc(
-        "Your bar for a complete week. Any workout you log counts toward it, whatever it was. Extra sessions are a bonus and never raise it.",
+        "Your bar for a complete week. A day counts once you log any workout on it, whatever it was. Two workouts on one day are still one day, and extra days never raise the bar.",
       )
       .addSlider((slider) =>
         slider
@@ -327,11 +331,11 @@ export class DomsSettingTab extends PluginSettingTab {
     frag.createEl("br");
 
     // A custom routine prescribes no sessions, so listing them would read
-    // "0 sessions a week". Its bar is the slider below instead.
+    // "0 days a week". Its bar is the slider below instead.
     if (isCustomPlan(plan)) {
       const n = this.plugin.settings.customSessions;
       frag.createEl("strong", {
-        text: `${n} session${n === 1 ? "" : "s"} a week, whatever they are.`,
+        text: `${n} day${n === 1 ? "" : "s"} a week, whatever you train.`,
       });
       return frag;
     }
@@ -345,7 +349,7 @@ export class DomsSettingTab extends PluginSettingTab {
       parts.push(n > 1 ? `${name} x${n}` : name);
     }
     frag.createEl("strong", {
-      text: `${plan.slots.length} sessions a week: `,
+      text: `${plan.slots.length} days a week: `,
     });
     frag.appendText(parts.join(", "));
     frag.createEl("br");

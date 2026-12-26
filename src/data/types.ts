@@ -78,7 +78,7 @@ export interface CommitInput {
   minutes?: number;
 }
 
-/** One of the three required slots for a given week. */
+/** One of the plan's slots for a given week: a guide to what to do next. */
 export interface SlotState {
   templateId: string;
   name: string;
@@ -94,14 +94,21 @@ export interface WeekState {
   /** Counting today. 7 on the first day of the week. */
   daysLeft: number;
   slots: SlotState[];
+  /**
+   * Days trained: distinct dates with a workout on them, whatever it was.
+   * Capped at `requiredTotal`. Not a count of filled slots, which can be lower
+   * (a rehab day in place of push) or higher (two sessions in one day).
+   */
   requiredDone: number;
+  /** Days the week asks for, from the plan it was run under. */
   requiredTotal: number;
+  /** Enough days trained. What the streak counts. */
   complete: boolean;
-  /** Extra gym sessions beyond the three required slots. */
+  /** Gym sessions that fill no slot. Their days count all the same. */
   bonusSessions: SessionRecord[];
-  /** Non-gym activity logged this week. Never fills a slot. */
+  /** Non-gym activity logged this week. Never fills a slot; its day counts. */
   otherSessions: SessionRecord[];
-  /** True once all required slots are filled — bonus is hidden before that. */
+  /** True once the week is complete or every slot is filled. */
   bonusUnlocked: boolean;
   /** What the week actually covered, per muscle. Diagnostic, not a goal. */
   volume: Record<MuscleGroup, number>;
