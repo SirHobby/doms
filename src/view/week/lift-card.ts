@@ -76,7 +76,7 @@ export class LiftCard extends Component {
     this.draft =
       this.sets.length > 0
         ? this.sets[this.sets.length - 1]
-        : prefillWeight(options.last);
+        : prefillWeight(options.last, options.unit);
   }
 
   /** One weight per set, in the order they were done. */

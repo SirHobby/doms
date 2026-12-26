@@ -20,6 +20,35 @@ export const WEIGHT_UNIT_LABELS: Record<WeightUnit, string> = {
  */
 export const WEIGHT_STEP: Record<WeightUnit, number> = { lb: 5, kg: 2.5 };
 
+const KG_PER_LB = 0.45359237;
+
+/**
+ * The same bar in another unit, to two decimals.
+ *
+ * Two decimals of a kilogram is a hundredth of a pound, so 225 lb stored as
+ * kilograms comes back as 225.01. Pounds that land that close to a half are
+ * taken to be that half, which makes switching units and back a round trip.
+ */
+export function convertWeight(
+  value: number,
+  from: WeightUnit,
+  to: WeightUnit,
+): number {
+  if (from === to) return value;
+  if (to === "kg") return Math.round(value * KG_PER_LB * 100) / 100;
+
+  const pounds = value / KG_PER_LB;
+  const half = Math.round(pounds * 2) / 2;
+  if (Math.abs(pounds - half) <= 0.01103) return half;
+  return Math.round(pounds * 100) / 100;
+}
+
+/** The nearest weight you can load, never less than one step. */
+export function roundToPlates(value: number, unit: WeightUnit): number {
+  const step = WEIGHT_STEP[unit];
+  return Math.max(step, Math.round(value / step) * step);
+}
+
 export function isWeightUnit(value: unknown): value is WeightUnit {
   return value === "lb" || value === "kg";
 }

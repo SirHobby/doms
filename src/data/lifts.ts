@@ -1,4 +1,9 @@
-import { formatWeight, type WeightUnit } from "../settings/units";
+import {
+  convertWeight,
+  formatWeight,
+  roundToPlates,
+  type WeightUnit,
+} from "../settings/units";
 import {
   compareDates,
   formatShortDate,
@@ -169,13 +174,63 @@ export function describeLastLift(entry: LiftEntry | null): string | null {
  * The weight to put in the box for the first set of a new session: whatever
  * the first set was last time. Lifters ramp from the same place most weeks, so
  * this is right more often than the top set would be.
+ *
+ * In the unit being logged now. Last time's number carried over as it stands
+ * would offer 225 kg to someone who lifted 225 lb, one tap from being logged.
  */
-export function prefillWeight(entry: LiftEntry | null): number | null {
-  return entry?.weights[0] ?? null;
+export function prefillWeight(
+  entry: LiftEntry | null,
+  unit: WeightUnit,
+): number | null {
+  const first = entry?.weights[0];
+  if (!entry || first === undefined) return null;
+  if (entry.unit === unit) return first;
+  return roundToPlates(convertWeight(first, entry.unit, unit), unit);
+}
+
+/** Every weight in a set of lifts, in another unit. */
+export function convertLiftSets(
+  lifts: LiftSets,
+  from: WeightUnit,
+  to: WeightUnit,
+): LiftSets {
+  return Object.fromEntries(
+    Object.entries(lifts).map(([id, weights]) => [
+      id,
+      weights.map((weight) => convertWeight(weight, from, to)),
+    ]),
+  );
+}
+
+/** The entry as it would read had it been logged in `unit`. */
+function entryIn(entry: LiftEntry, unit: WeightUnit): LiftEntry {
+  if (entry.unit === unit) return entry;
+  const convert = (weight: number) => convertWeight(weight, entry.unit, unit);
+  return {
+    ...entry,
+    weights: entry.weights.map(convert),
+    topSet: convert(entry.topSet),
+    volume: convert(entry.volume),
+    unit,
+  };
 }
 
 /** A target bar weight per main lift. Absent means no goal has been set. */
 export type LiftGoals = Partial<Record<MainLiftId, number>>;
+
+/** Goals are bare numbers in the current unit, so they move when it does. */
+export function convertGoals(
+  goals: LiftGoals,
+  from: WeightUnit,
+  to: WeightUnit,
+): LiftGoals {
+  const out: LiftGoals = {};
+  for (const { id } of MAIN_LIFTS) {
+    const goal = goals[id];
+    if (goal !== undefined) out[id] = convertWeight(goal, from, to);
+  }
+  return out;
+}
 
 /**
  * One lift, read over a range. What you did in the range (entries, sessions,
@@ -223,6 +278,10 @@ export interface LiftSummary {
 /**
  * Pass every session there is, and the days to count as `within`. A list that
  * is already filtered would lose the PR along with the sessions.
+ *
+ * Everything is read in `unit`, the one being used now, whatever each note was
+ * written in. Weights can only be compared, averaged, drawn on one chart or set
+ * against a goal once they are in the same unit.
  */
 export function summarizeLift(
   sessions: readonly SessionRecord[],
@@ -232,7 +291,9 @@ export function summarizeLift(
   within: DateRange | null = null,
 ): LiftSummary {
   const lift = findMainLift(liftId);
-  const history = liftHistory(sessions, liftId);
+  const history = liftHistory(sessions, liftId).map((entry) =>
+    entryIn(entry, unit),
+  );
   const entries = within
     ? history.filter((entry) => isInRange(entry.date, within))
     : history;
@@ -260,9 +321,7 @@ export function summarizeLift(
     id: liftId,
     name: lift?.name ?? liftId,
     short: lift?.short ?? liftId,
-    // A history written in one unit should read in that unit, whatever the
-    // setting says today.
-    unit: latest?.unit ?? unit,
+    unit,
     entries,
     sessions: entries.length,
     totalSets,
@@ -270,7 +329,10 @@ export function summarizeLift(
     bestDate,
     latest: latest?.topSet ?? 0,
     latestDate: latest?.date ?? null,
-    change: latest && previous ? latest.topSet - previous.topSet : null,
+    change:
+      latest && previous
+        ? Math.round((latest.topSet - previous.topSet) * 100) / 100
+        : null,
     // One decimal: an average is already an approximation, and a long tail of
     // digits would imply a precision the bar does not have.
     averageWeight:

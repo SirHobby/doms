@@ -11,6 +11,8 @@ import {
   today,
   weekKeyFor,
 } from "../data/dates";
+import { convertDraftLifts } from "../data/drafts";
+import { convertGoals } from "../data/lifts";
 import { DEFAULT_ROOT_FOLDER, normalizeRoot } from "../data/paths";
 import {
   clampCustomSessions,
@@ -211,7 +213,7 @@ export class DomsSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Weight unit")
       .setDesc(
-        "Applies to lifts you log from here on. Every session note stamps the unit it was written in, so lifts you already logged keep reading in whatever unit that was.",
+        "For lifts you log from here on, and for your lift stats and goals, which are converted. Notes you already logged are not touched.",
       )
       .addDropdown((dropdown) => {
         for (const unit of WEIGHT_UNITS) {
@@ -221,7 +223,15 @@ export class DomsSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.weightUnit)
           .onChange(async (value) => {
             if (!isWeightUnit(value)) return;
-            this.plugin.settings.weightUnit = value;
+            const { plugin } = this;
+            const from = plugin.settings.weightUnit;
+            plugin.settings.weightUnit = value;
+            plugin.settings.liftGoals = convertGoals(
+              plugin.settings.liftGoals,
+              from,
+              value,
+            );
+            plugin.drafts = convertDraftLifts(plugin.drafts, from, value);
             await this.plugin.saveSettings();
             this.display();
           });

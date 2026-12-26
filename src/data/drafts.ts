@@ -15,7 +15,8 @@
 
 import type { MuscleGroup } from "./muscles";
 import { formatIsoDate, parseIsoDate, today, type CivilDate } from "./dates";
-import { liftSetCount, normalizeLiftSets } from "./lifts";
+import { convertLiftSets, liftSetCount, normalizeLiftSets } from "./lifts";
+import type { WeightUnit } from "../settings/units";
 import type { LiftSets } from "./types";
 
 export interface SessionDraft {
@@ -43,6 +44,24 @@ export interface SessionDraft {
 }
 
 export type DraftMap = Record<string, SessionDraft>;
+
+/**
+ * A draft has no unit of its own: it is stamped with the current one when it is
+ * logged. So when the setting changes, the weights already counted change with
+ * it, or 225 lb would be written down as 225 kg.
+ */
+export function convertDraftLifts(
+  drafts: DraftMap,
+  from: WeightUnit,
+  to: WeightUnit,
+): DraftMap {
+  return Object.fromEntries(
+    Object.entries(drafts).map(([key, draft]) => [
+      key,
+      { ...draft, lifts: convertLiftSets(draft.lifts, from, to) },
+    ]),
+  );
+}
 
 /**
  * Drafts are keyed by workout *and* day, so starting a second workout never
