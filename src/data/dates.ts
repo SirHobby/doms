@@ -112,24 +112,9 @@ export function isInRange(date: CivilDate, range: DateRange): boolean {
   );
 }
 
-function formatMonthDay(date: CivilDate): string {
-  return `${monthLabel(date.year, date.month).slice(0, 3)} ${date.day}`;
-}
-
 /** "Oct 30, 2026", for a date that may not be in the year on screen. */
 export function formatFullDate(date: CivilDate): string {
-  return `${formatMonthDay(date)}, ${date.year}`;
-}
-
-/**
- * "Jan 1 to Dec 26, 2026". The year is said twice only when it changes, and a
- * range of one day is just that day.
- */
-export function formatDateRange({ from, to }: DateRange): string {
-  if (isSameDate(from, to)) return formatFullDate(to);
-  const start =
-    from.year === to.year ? formatMonthDay(from) : formatFullDate(from);
-  return `${start} to ${formatFullDate(to)}`;
+  return `${monthLabel(date.year, date.month).slice(0, 3)} ${date.day}, ${date.year}`;
 }
 
 /** Two-letter column headings for a calendar grid, rotated to `weekStart`. */

@@ -1,5 +1,4 @@
 import { Component } from "obsidian";
-import { formatDateRange, type DateRange } from "../../data/dates";
 import { STATS_RANGES, type StatsRange } from "../../data/stats";
 
 /** On the control. Short enough for three across at 360px. */
@@ -22,16 +21,14 @@ export interface RangeSelectorOptions {
 }
 
 /**
- * The time range on the Stats tab: one choice of three, all of them visible,
- * with the exact dates underneath so "YTD" never has to be guessed at.
+ * The time range on the Stats tab: one choice of three, all of them visible.
  *
  * It outlives the numbers it controls. A change repaints this control in place
- * and rebuilds only what sits below it, which is what keeps focus on the option
+ * and rebuilds only what it controls, which is what keeps focus on the option
  * that was just pressed.
  */
 export class RangeSelector extends Component {
   private readonly root: HTMLElement;
-  private readonly dates: HTMLElement;
   private readonly buttons = new Map<StatsRange, HTMLButtonElement>();
   private value: StatsRange;
 
@@ -42,13 +39,12 @@ export class RangeSelector extends Component {
     super();
     this.value = options.value;
 
-    this.root = parent.createDiv({ cls: "doms-range-selector" });
-    const group = this.root.createDiv({ cls: "doms-range-options" });
-    group.setAttribute("role", "radiogroup");
-    group.setAttribute("aria-label", "Time range");
+    this.root = parent.createDiv({ cls: "doms-range-options" });
+    this.root.setAttribute("role", "radiogroup");
+    this.root.setAttribute("aria-label", "Time range");
 
     for (const range of STATS_RANGES) {
-      const button = group.createEl("button", {
+      const button = this.root.createEl("button", {
         cls: "doms-range-option",
         text: SHORT_NAMES[range],
       });
@@ -71,14 +67,7 @@ export class RangeSelector extends Component {
       this.buttons.set(range, button);
     }
 
-    // Read out on change: the numbers below are rebuilt silently.
-    this.dates = this.root.createDiv({ cls: "doms-range-dates" });
-    this.dates.setAttribute("role", "status");
     this.paint();
-  }
-
-  showDates(within: DateRange): void {
-    this.dates.setText(formatDateRange(within));
   }
 
   /**

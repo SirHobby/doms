@@ -32,10 +32,21 @@ const TRAINING_COPY: Record<StatsRange, { title: string; empty: string }> = {
   all: { title: "All time training", empty: "No sets logged yet." },
 };
 
+/** The two places on the page the selector controls. */
+interface RangeZones {
+  /** Beside the streaks. */
+  counts: HTMLElement;
+  /** Under the calendar. */
+  detail: HTMLElement;
+}
+
 /**
- * Top to bottom: streaks, then the range selector with everything it controls
- * directly under it, then the parts that keep their own time (the calendar has
- * its own arrows, and this week is this week).
+ * Top to bottom: the range selector, streaks beside the counts for the range,
+ * the calendar, then lifts and training for the range, and this week.
+ *
+ * Streaks, the calendar and this week do not follow the selector. They sit among
+ * the parts that do because that is the order you want to read them in, so
+ * everything that does follow it says which range it is showing.
  */
 export class StatsTab extends DomsTab {
   readonly id: TabId = "stats";
@@ -62,19 +73,15 @@ export class StatsTab extends DomsTab {
     const options: StatsOptions = data.options;
     const summary = summarize(sessions, options);
 
-    // Above the selector, because no range changes a streak. On January 1 these
-    // are also what says the history is still there.
-    this.addChild(
-      new MetricCards(body, [
-        { label: "Week streak", value: summary.currentStreak },
-        // Best streak stays permanently visible even after a reset — no shaming.
-        { label: "Best streak", value: summary.bestStreak },
-      ]),
-    );
+    const streaks = [
+      { label: "Week streak", value: summary.currentStreak },
+      // Best streak stays permanently visible even after a reset — no shaming.
+      { label: "Best streak", value: summary.bestStreak },
+    ];
 
     if (sessions.length === 0) {
       // Nothing to filter, so no selector either.
-      this.addChild(new MetricCards(body, totalCards(summary)));
+      this.addChild(new MetricCards(body, [...streaks, ...totalCards(summary)]));
       body.createDiv({
         cls: "doms-empty",
         text: "No sessions logged yet. The Week tab is where this starts.",
@@ -82,28 +89,33 @@ export class StatsTab extends DomsTab {
       return;
     }
 
-    const zone = body.createDiv({ cls: "doms-range" });
     const selector = this.addChild(
-      new RangeSelector(zone, {
+      new RangeSelector(body, {
         value: this.range,
         onChange: (range) => {
-          this.showRange(zone, selector, range);
+          this.showRange(zones, selector, range);
         },
       }),
     );
-    this.showRange(zone, selector, this.range);
 
+    // No range changes a streak, so these stay put while the rest is swapped. On
+    // January 1 they are also what says the history is still there.
+    this.addChild(new MetricCards(body, streaks));
+    const counts = body.createDiv({ cls: "doms-range-zone" });
     this.renderActivity(body, sessions, options);
+    const detail = body.createDiv({ cls: "doms-range-zone" });
+    const zones = { counts, detail };
+    this.showRange(zones, selector, this.range);
+
     this.renderWeeklySets(body, sessions, options);
   }
 
   /**
    * Replaces what the selector controls, and only that. The selector itself
-   * stays put, so focus does too, and nothing above it moves, so the page does
-   * not scroll.
+   * stays put, so focus does too, and nothing above it moves.
    */
   private showRange(
-    zone: HTMLElement,
+    zones: RangeZones,
     selector: RangeSelector,
     range: StatsRange,
   ): void {
@@ -112,30 +124,31 @@ export class StatsTab extends DomsTab {
     const now = today();
     const sessions = data.sessions();
     const within = rangeDates(range, sessions, now);
-    selector.showDates(within);
 
     if (this.rangeBody) this.removeChild(this.rangeBody);
     const owner = this.addChild(new Component());
     this.rangeBody = owner;
-    const body = zone.createDiv({ cls: "doms-range-body" });
+    const counts = zones.counts.createDiv({ cls: "doms-range-body" });
+    const detail = zones.detail.createDiv({ cls: "doms-range-body" });
     owner.register(() => {
-      body.detach();
+      counts.detach();
+      detail.detach();
     });
 
     const summary = summarize(sessions, data.options, now, within);
     const empty = summary.totalSessions === 0;
     if (empty) {
-      this.renderFreshStart(owner, body, selector, {
+      this.renderFreshStart(owner, counts, selector, {
         range,
         within,
         logged: sessions.length,
       });
     } else {
-      owner.addChild(new MetricCards(body, totalCards(summary)));
+      owner.addChild(new MetricCards(counts, totalCards(summary)));
     }
-    this.renderMainLifts(owner, body, range, within);
+    this.renderMainLifts(owner, detail, range, within);
     // The fresh start has already said that nothing was logged.
-    if (!empty) this.renderRecords(owner, body, sessions, range, within, now);
+    if (!empty) this.renderRecords(owner, detail, sessions, range, within, now);
   }
 
   /**
@@ -183,11 +196,7 @@ export class StatsTab extends DomsTab {
     sessions: readonly SessionRecord[],
     options: StatsOptions,
   ): void {
-    this.section(
-      body,
-      "Activity",
-      "One month at a time, whatever range is picked above.",
-    );
+    this.section(body, "Activity");
     this.addChild(
       new MonthCalendar(body, {
         sessions,

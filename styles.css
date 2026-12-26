@@ -798,25 +798,21 @@
 }
 
 /* --- time range ----------------------------------------------------------
-   The selector and everything it controls sit in one zone, closed off by a
-   rule. Whatever is outside it does not follow the selector. */
+   What the selector controls is in two places, each swapped as a unit. The
+   zones only hold those places, so they add no box or gap of their own. */
 
-.doms-view .doms-range,
+.doms-view .doms-range-zone {
+  display: contents;
+}
+
 .doms-view .doms-range-body {
   display: flex;
   flex-direction: column;
   gap: var(--doms-gap);
 }
 
-.doms-view .doms-range {
-  padding: 8px 0 calc(var(--doms-gap) * 2);
-  border-bottom: 1px solid var(--doms-border);
-}
-
-.doms-view .doms-range-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.doms-view .doms-range-body:empty {
+  display: none;
 }
 
 .doms-view .doms-range-options {
@@ -863,12 +859,6 @@
 .doms-view .doms-range-option:focus-visible {
   outline: 2px solid var(--doms-accent);
   outline-offset: 3px;
-}
-
-.doms-view .doms-range-dates {
-  color: var(--doms-muted);
-  font-size: var(--font-ui-smaller);
-  text-align: center;
 }
 
 /* A new month or year with nothing in it yet. Solid and in the ordinary text
