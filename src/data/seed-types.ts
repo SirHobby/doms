@@ -10,7 +10,7 @@ export interface SeedExercise {
 
 export interface SeedNote {
   category: ContentCategory;
-  /** Picker grouping, e.g. "push". */
+  /** Picker grouping, e.g. "upper". */
   group: string;
   slug: string;
   title: string;

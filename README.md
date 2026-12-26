@@ -20,7 +20,7 @@ Forgot yesterday? Every logging screen carries a date, so you can put the sessio
 
 **Stats**: pick a time range, **MTD**, **YTD** or **All time**. It opens on the current year every time. Under it, your current and best week streak with your sessions and total sets, then a month-by-month activity calendar, your main lifts, and your training: your **top 5** body parts by sets, your **bottom 5** with how long ago you last trained each, and **View all records** for the rest, from rehab to runs to pickleball. Last comes **this week's sets** for each body part against what your routine asks of it, as a bar you can watch move. Your streak, the calendar and this week never change with the range, so a new year starts your totals fresh and leaves your streak alone.
 
-**Ideas**: a browsable exercise library across 20 categories, with technique videos. Grouped and collapsed by default, so it opens as a short list rather than a wall of tabs.
+**Ideas**: a browsable exercise library across 20 categories, with technique videos. Sorted by body region, the same way as Rehab, and collapsed by default, so it opens as a short list rather than a wall of tabs.
 
 **Rehab**: physio-style strengthening for the small stabilising muscles that heavy lifts under-train. Rotator cuff, shoulder blades, hips, adductors, knees, shins, ankles, feet, wrists and more.
 

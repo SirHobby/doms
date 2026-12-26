@@ -2,7 +2,8 @@ import { video } from "./content-videos";
 import type { SeedNote } from "./seed-types";
 
 /**
- * Ideas starter content: nineteen categories in five groups.
+ * Ideas starter content: twenty categories in four body regions,
+ * the same four Rehab uses.
  *
  * Videos are the only links in the library. Every id is verified against
  * YouTube's oEmbed endpoint by tools/gen-videos.mjs, and every title and
@@ -13,7 +14,7 @@ import type { SeedNote } from "./seed-types";
 export const SEED_IDEAS: readonly SeedNote[] = [
   {
     category: "ideas",
-    group: "other",
+    group: "whole body",
     slug: "start-here",
     title: "Start here",
     subtitle: "If you only watch three",
@@ -39,7 +40,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   // ------------------------------------------------------------------ push --
   {
     category: "ideas",
-    group: "push",
+    group: "upper",
     slug: "chest",
     title: "Chest",
     subtitle: "Chest builders",
@@ -57,7 +58,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "push",
+    group: "upper",
     slug: "shoulders",
     title: "Shoulders",
     subtitle: "Shoulder builders",
@@ -76,7 +77,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "push",
+    group: "upper",
     slug: "triceps",
     title: "Triceps",
     subtitle: "Triceps builders",
@@ -95,7 +96,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   // ------------------------------------------------------------------ pull --
   {
     category: "ideas",
-    group: "pull",
+    group: "upper",
     slug: "upper-back",
     title: "Upper back",
     subtitle: "Lats and vertical pulling",
@@ -113,7 +114,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "pull",
+    group: "upper",
     slug: "mid-back",
     title: "Mid back and traps",
     subtitle: "Traps, rhomboids, and scapular control",
@@ -130,7 +131,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "pull",
+    group: "spine",
     slug: "lower-back",
     title: "Lower back",
     subtitle: "Spinal erectors and the hinge",
@@ -146,7 +147,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "pull",
+    group: "upper",
     slug: "neck",
     title: "Neck",
     subtitle: "Neck strength, carefully",
@@ -164,7 +165,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "pull",
+    group: "upper",
     slug: "biceps",
     title: "Biceps",
     subtitle: "Biceps builders",
@@ -182,7 +183,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "pull",
+    group: "upper",
     slug: "forearms",
     title: "Forearms and grip",
     subtitle: "Wrists, grip, and forearm mass",
@@ -201,7 +202,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   // ------------------------------------------------------------------ legs --
   {
     category: "ideas",
-    group: "legs",
+    group: "lower",
     slug: "quads",
     title: "Quads",
     subtitle: "Quad builders",
@@ -219,7 +220,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "legs",
+    group: "lower",
     slug: "hamstrings",
     title: "Hamstrings",
     subtitle: "Hamstring builders",
@@ -235,7 +236,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "legs",
+    group: "lower",
     slug: "glutes",
     title: "Glutes",
     subtitle: "Glute builders",
@@ -253,7 +254,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "legs",
+    group: "lower",
     slug: "adductors",
     title: "Adductors",
     subtitle: "Inner thigh and groin",
@@ -267,7 +268,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "legs",
+    group: "lower",
     slug: "calves",
     title: "Calves",
     subtitle: "Calf builders",
@@ -284,7 +285,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "legs",
+    group: "lower",
     slug: "tibialis",
     title: "Tibialis and ankles",
     subtitle: "Shins, ankles, and stability",
@@ -301,7 +302,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   // ------------------------------------------------------------------ core --
   {
     category: "ideas",
-    group: "core",
+    group: "spine",
     slug: "core",
     title: "Core",
     subtitle: "Bracing, anti-extension, and direct ab work",
@@ -322,7 +323,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "core",
+    group: "spine",
     slug: "obliques",
     title: "Obliques",
     subtitle: "Rotation and anti-rotation",
@@ -340,7 +341,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   // ----------------------------------------------------------------- other --
   {
     category: "ideas",
-    group: "other",
+    group: "whole body",
     slug: "conditioning",
     title: "Conditioning",
     subtitle: "Cardio that does not wreck your lifting",
@@ -357,7 +358,7 @@ export const SEED_IDEAS: readonly SeedNote[] = [
   },
   {
     category: "ideas",
-    group: "other",
+    group: "whole body",
     slug: "mobility",
     title: "Mobility and warm-up",
     subtitle: "Ten minutes before you lift",

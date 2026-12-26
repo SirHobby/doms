@@ -15,7 +15,7 @@ export interface ContentExercise {
 export interface ContentNote {
   file: TFile;
   category: ContentCategory;
-  /** Picker grouping, e.g. "push". Free text; unknown groups sort last. */
+  /** Picker grouping, e.g. "upper". Free text; unknown groups sort last. */
   group: string;
   slug: string;
   label: string;
@@ -55,6 +55,41 @@ export const GROUP_LABELS: Record<string, string> = {
   "whole body": "Whole body",
   other: "Other",
 };
+
+/** Ideas used to be sorted by training split. Where each of those went. */
+const SPLIT_REGIONS: Record<string, string> = {
+  push: "upper",
+  pull: "upper",
+  legs: "lower",
+  core: "spine",
+};
+
+/** Starter notes that were filed under "Other" for want of a body part. */
+const WHOLE_BODY_IDEAS: readonly string[] = [
+  "start-here",
+  "conditioning",
+  "mobility",
+];
+
+/**
+ * The body region a note belongs under, so Ideas and Rehab break the body down
+ * the same way.
+ *
+ * Applied when reading, never by rewriting: the notes are the user's, and every
+ * vault seeded before this has the old groups in it. Only those old groups are
+ * translated, so a group someone made up, or moved a note to, is left alone.
+ */
+export function bodyRegion(
+  category: ContentCategory,
+  slug: string,
+  group: string,
+): string {
+  if (category !== "ideas") return group;
+  // The one starter note whose split and region disagree.
+  if (group === "pull" && slug === "lower-back") return "spine";
+  if (group === "other" && WHOLE_BODY_IDEAS.includes(slug)) return "whole body";
+  return SPLIT_REGIONS[group] ?? group;
+}
 
 export function groupRank(group: string): number {
   const index = GROUP_ORDER.indexOf(group);
@@ -168,7 +203,7 @@ export function loadContent(
     notes.push({
       file,
       category,
-      group: str(fm?.group) ?? "other",
+      group: bodyRegion(category, slug, str(fm?.group) ?? "other"),
       slug,
       label: str(fm?.title) ?? toLabel(slug),
       subtitle: str(fm?.subtitle),
