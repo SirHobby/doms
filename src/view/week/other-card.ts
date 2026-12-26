@@ -1,6 +1,6 @@
 import { Component } from "obsidian";
-import { DAY_NAMES, dayOfWeek } from "../../data/dates";
 import type { SessionRecord } from "../../data/types";
+import { sessionMeta } from "./session-meta";
 
 export interface OtherCardOptions {
   /** Non-gym activity already logged this week. */
@@ -29,14 +29,13 @@ export class OtherCard extends Component {
     this.register(() => root.detach());
 
     for (const session of this.options.existing) {
-      const day = DAY_NAMES[dayOfWeek(session.date)];
       const row = root.createDiv({ cls: "doms-slot doms-slot-done" });
       row.createSpan({ cls: "doms-slot-check", text: "•" });
       row.createSpan({
         cls: "doms-slot-name",
         text: session.activity ?? "Different workout",
       });
-      row.createSpan({ cls: "doms-slot-meta", text: day });
+      row.createSpan({ cls: "doms-slot-meta", text: sessionMeta(session) });
     }
 
     const card = root.createEl("button", { cls: "doms-bonus-card" });

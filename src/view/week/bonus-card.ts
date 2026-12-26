@@ -1,8 +1,7 @@
 import { Component } from "obsidian";
-import { DAY_NAMES, dayOfWeek } from "../../data/dates";
 import type { Template } from "../../data/templates";
 import type { SessionRecord } from "../../data/types";
-import { countSets } from "../../data/muscles";
+import { sessionMeta } from "./session-meta";
 
 export interface BonusCardOptions {
   unlocked: boolean;
@@ -37,17 +36,13 @@ export class BonusCard extends Component {
     this.register(() => root.detach());
 
     for (const session of this.options.existing) {
-      const day = DAY_NAMES[dayOfWeek(session.date)];
       const row = root.createDiv({ cls: "doms-slot doms-slot-done" });
       row.createSpan({ cls: "doms-slot-check", text: "★" });
       row.createSpan({
         cls: "doms-slot-name",
         text: this.options.nameOf(session),
       });
-      row.createSpan({
-        cls: "doms-slot-meta",
-        text: `${day} · ${countSets(session.totalSets)}`,
-      });
+      row.createSpan({ cls: "doms-slot-meta", text: sessionMeta(session) });
     }
 
     if (this.options.unlocked) this.renderUnlocked(root);

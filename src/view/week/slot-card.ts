@@ -1,9 +1,9 @@
 import { Component } from "obsidian";
-import { DAY_NAMES, dayOfWeek } from "../../data/dates";
 import { draftTotal, type SessionDraft } from "../../data/drafts";
 import { templateTotal, type Template } from "../../data/templates";
 import type { SlotState } from "../../data/types";
 import { countSets } from "../../data/muscles";
+import { sessionMeta } from "./session-meta";
 
 export interface SlotCardOptions {
   slot: SlotState;
@@ -52,11 +52,7 @@ export class SlotCard extends Component {
     row.createSpan({ cls: "doms-slot-name", text: slot.name });
 
     if (session) {
-      const day = DAY_NAMES[dayOfWeek(session.date)];
-      row.createSpan({
-        cls: "doms-slot-meta",
-        text: `${day} · ${countSets(session.totalSets)}`,
-      });
+      row.createSpan({ cls: "doms-slot-meta", text: sessionMeta(session) });
     }
   }
 
