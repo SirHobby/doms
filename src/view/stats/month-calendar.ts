@@ -3,9 +3,18 @@ import { formatIsoDate, shiftMonth, today } from "../../data/dates";
 import { buildMonth, type StatsOptions } from "../../data/stats";
 import type { SessionRecord } from "../../data/types";
 
+export interface CalendarMonth {
+  year: number;
+  /** 1-12. */
+  month: number;
+}
+
 export interface MonthCalendarOptions {
   sessions: readonly SessionRecord[];
   stats: StatsOptions;
+  /** The month to open on. This month when null. */
+  month: CalendarMonth | null;
+  onMonth: (month: CalendarMonth) => void;
 }
 
 /**
@@ -30,8 +39,9 @@ export class MonthCalendar extends Component {
     private readonly options: MonthCalendarOptions,
   ) {
     super();
-    this.year = this.current.year;
-    this.month = this.current.month;
+    const { year, month } = options.month ?? this.current;
+    this.year = year;
+    this.month = month;
   }
 
   onload(): void {
@@ -74,6 +84,7 @@ export class MonthCalendar extends Component {
     if (this.isFuture(next.year, next.month)) return;
     this.year = next.year;
     this.month = next.month;
+    this.options.onMonth(next);
     this.paint();
   }
 

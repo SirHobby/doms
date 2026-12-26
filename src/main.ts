@@ -112,9 +112,9 @@ export default class DomsPlugin extends Plugin {
    * Promotes a scheduled routine change once its week has arrived.
    *
    * Switching plan mid-week would re-lay the current week under a routine none
-   * of its sessions were logged for, which reads as "0 of 7" on a week that was
-   * going fine. So a switch can be deferred to the next week boundary, and this
-   * is what lands it.
+   * of its sessions were logged for, so every slot of it reads as open on a week
+   * that was going fine. So a switch can be deferred to the next week boundary,
+   * and this is what lands it.
    *
    * Week keys are zero padded `YYYY-Www`, so a plain string compare orders them
    * correctly, including across a year boundary.
@@ -129,7 +129,9 @@ export default class DomsPlugin extends Plugin {
     this.settings.planId = pendingPlanId;
     this.settings.pendingPlanId = null;
     this.settings.pendingPlanFrom = null;
-    await this.saveData(this.settings);
+    // Not saveData(settings): the drafts share this file, and writing the settings
+    // alone would drop a half counted workout from disk.
+    await this.persist();
     return true;
   }
 

@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { debounce, ItemView, WorkspaceLeaf, type TAbstractFile } from "obsidian";
 import {
   DEFAULT_TAB,
   DOMS_DISPLAY_NAME,
@@ -6,6 +6,7 @@ import {
   TabId,
   VIEW_TYPE_DOMS,
 } from "../constants";
+import { normalizeRoot } from "../data/paths";
 import type DomsPlugin from "../main";
 import { TabStrip } from "./tab-strip";
 import { createTab } from "./tabs";
@@ -39,6 +40,62 @@ export class DomsView extends ItemView {
 
   async onOpen(): Promise<void> {
     this.build();
+    this.watchVault();
+  }
+
+  /**
+   * Keeps an open view true to the vault.
+   *
+   * Everything on screen is read from Obsidian's metadata cache, which fills in
+   * the background. A view restored at startup therefore draws before its notes
+   * are indexed and shows an empty week, and without this it stayed empty. Sync
+   * bringing in a workout from your phone is the same problem later in the day.
+   *
+   * Registered on the view, so closing it takes the listeners with it.
+   */
+  private watchVault(): void {
+    // Indexing and sync both arrive as bursts, one event per file.
+    const settle = debounce(
+      () => {
+        this.redrawIfStale();
+      },
+      300,
+      true,
+    );
+    const inRoot = (path: string) =>
+      path.startsWith(`${normalizeRoot(this.plugin.settings.rootFolder)}/`);
+    const onFile = (file: TAbstractFile) => {
+      if (inRoot(file.path)) settle();
+    };
+
+    const { metadataCache, vault } = this.app;
+    this.registerEvent(metadataCache.on("changed", onFile));
+    this.registerEvent(vault.on("delete", onFile));
+    this.registerEvent(
+      vault.on("rename", (file, oldPath) => {
+        // Moving a note out of the folder matters as much as moving one in.
+        if (inRoot(file.path) || inRoot(oldPath)) settle();
+      }),
+    );
+    // Fires when the initial index is complete, which "changed" does not
+    // promise to announce for notes that were already cached on disk.
+    this.registerEvent(metadataCache.on("resolved", settle));
+  }
+
+  /**
+   * Redraws the current tab in place, only if its notes really changed.
+   *
+   * The same tab object, not a new one: a new one starts from its defaults, so
+   * a workout arriving from your phone would flip Stats from All time back to
+   * the current year while you were reading it.
+   */
+  private redrawIfStale(): void {
+    const { tab } = this;
+    if (!tab?.isStale()) return;
+    const { scrollTop } = this.contentEl;
+    this.removeChild(tab);
+    this.showTab(tab);
+    this.contentEl.scrollTop = scrollTop;
   }
 
   async onClose(): Promise<void> {
@@ -104,6 +161,11 @@ export class DomsView extends ItemView {
       this.removeChild(this.tab);
       this.tab = null;
     }
+    this.showTab(createTab(id));
+    this.strip?.setActive(id);
+  }
+
+  private showTab(tab: DomsTab): void {
     if (!this.panelHost) return;
 
     // The host holds exactly one panel, so enforce that rather than trusting
@@ -113,7 +175,6 @@ export class DomsView extends ItemView {
     // gone — which is precisely what stacking Stats and Week looked like.
     this.panelHost.empty();
 
-    const tab = createTab(id);
     this.addChild(tab);
     // A throw inside a panel's render used to escape here, so `this.tab` and
     // the strip update below never ran: the old tab stayed mounted and the
@@ -129,8 +190,6 @@ export class DomsView extends ItemView {
       this.plugin.reportError(error);
     }
     this.tab = tab;
-
-    this.strip?.setActive(id);
   }
 
   private teardown(): void {

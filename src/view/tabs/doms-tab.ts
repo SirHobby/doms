@@ -3,6 +3,7 @@ import { TabId, tabButtonId, tabPanelId } from "../../constants";
 import type DomsPlugin from "../../main";
 import type { DomsSettings } from "../../settings/types";
 import { resolveTitleSize } from "../../settings/types";
+import { sessionsFingerprint } from "../../data/fingerprint";
 import type { AsciiKey } from "../../ui/ascii-fonts";
 import { AsciiTitle } from "../../ui/ascii-title";
 
@@ -24,6 +25,8 @@ export abstract class DomsTab extends Component {
   protected readonly blurb: string = "";
 
   private root: HTMLElement | null = null;
+  /** Fingerprint of the notes this tab was last drawn from. */
+  private drawnFrom = "";
 
   /** Assigned by render(), before any subclass body code runs. */
   protected context!: TabContext;
@@ -56,6 +59,29 @@ export abstract class DomsTab extends Component {
     this.renderTitleAdornment(titleRow, context);
 
     this.renderBody(root, context);
+    this.markDrawn();
+  }
+
+  /**
+   * True when the notes behind this tab no longer match what is on screen, so
+   * the view knows to redraw it.
+   *
+   * Compared by content rather than by "something changed": logging a workout is
+   * itself a vault change, and redrawing for a change already on screen would
+   * tear down the undo toast that logging just put up.
+   */
+  isStale(): boolean {
+    return this.fingerprint() !== this.drawnFrom;
+  }
+
+  /** Records that the screen now matches the vault. */
+  protected markDrawn(): void {
+    this.drawnFrom = this.fingerprint();
+  }
+
+  /** What this tab reads. The session log, unless a tab says otherwise. */
+  protected fingerprint(): string {
+    return sessionsFingerprint(this.context.plugin.data.sessions());
   }
 
   /** Optional control alongside the banner. Only the Week tab uses one. */

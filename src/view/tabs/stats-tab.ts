@@ -20,7 +20,7 @@ import type { SessionRecord } from "../../data/types";
 import type { AsciiKey } from "../../ui/ascii-fonts";
 import { BarList } from "../stats/bar-list";
 import { LiftPanel } from "../stats/lift-panel";
-import { MonthCalendar } from "../stats/month-calendar";
+import { MonthCalendar, type CalendarMonth } from "../stats/month-calendar";
 import { MetricCards, type MetricCard } from "../stats/metric-cards";
 import { RANGE_NAMES, RangeSelector } from "../stats/range-selector";
 import { RecordsPanel } from "../stats/records-panel";
@@ -47,8 +47,12 @@ export class StatsTab extends DomsTab {
    * unloads all of it and the rest of the tab is never touched.
    */
   private rangeBody: Component | null = null;
-  /** Outlives a range change, but not the tab: reopening starts collapsed. */
+
+  // What you picked. Kept here so it outlives a redraw when the notes change,
+  // but not the tab: opening Stats again starts from these.
+  private range: StatsRange = DEFAULT_STATS_RANGE;
   private showAllRecords = false;
+  private month: CalendarMonth | null = null;
 
   protected renderBody(root: HTMLElement, context: TabContext): void {
     const body = root.createDiv({ cls: "doms-stats" });
@@ -81,13 +85,13 @@ export class StatsTab extends DomsTab {
     const zone = body.createDiv({ cls: "doms-range" });
     const selector = this.addChild(
       new RangeSelector(zone, {
-        value: DEFAULT_STATS_RANGE,
+        value: this.range,
         onChange: (range) => {
           this.showRange(zone, selector, range);
         },
       }),
     );
-    this.showRange(zone, selector, DEFAULT_STATS_RANGE);
+    this.showRange(zone, selector, this.range);
 
     this.renderActivity(body, sessions, options);
     this.renderWeeklySets(body, sessions, options);
@@ -103,6 +107,7 @@ export class StatsTab extends DomsTab {
     selector: RangeSelector,
     range: StatsRange,
   ): void {
+    this.range = range;
     const { data } = this.context.plugin;
     const now = today();
     const sessions = data.sessions();
@@ -183,7 +188,16 @@ export class StatsTab extends DomsTab {
       "Activity",
       "One month at a time, whatever range is picked above.",
     );
-    this.addChild(new MonthCalendar(body, { sessions, stats: options }));
+    this.addChild(
+      new MonthCalendar(body, {
+        sessions,
+        stats: options,
+        month: this.month,
+        onMonth: (month) => {
+          this.month = month;
+        },
+      }),
+    );
   }
 
   /**
@@ -275,6 +289,11 @@ export class StatsTab extends DomsTab {
         },
       }),
     );
+  }
+
+  override onunload(): void {
+    this.rangeBody = null;
+    super.onunload();
   }
 
   private section(parent: HTMLElement, title: string, note?: string): void {

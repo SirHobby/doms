@@ -51,6 +51,16 @@ export class WeekTab extends DomsTab {
   private bodyChildren: Component[] = [];
   /** Lives in the banner, so the body cannot rebuild it. Hidden on sheets. */
   private motivateEl: HTMLElement | null = null;
+  /** True while the body shows a sheet rather than the week. */
+  private sheetOpen = false;
+
+  /**
+   * An open sheet is never stale. It holds a workout being counted, and leaving
+   * it goes through showWeek, which reads the vault fresh anyway.
+   */
+  override isStale(): boolean {
+    return !this.sheetOpen && super.isStale();
+  }
 
   /**
    * Entry point for quick log. An unknown or missing session lands on the week
@@ -82,8 +92,12 @@ export class WeekTab extends DomsTab {
    * The banner survives a body swap, so the nudge would otherwise follow you
    * into the logging sheet. Motivation belongs on the week you are looking at,
    * not on the workout you have already turned up for.
+   *
+   * Every sheet hides it and the week shows it, which makes this the one place
+   * that always knows which of the two is on screen.
    */
   private showMotivate(visible: boolean): void {
+    this.sheetOpen = !visible;
     this.motivateEl?.toggleClass("is-hidden", !visible);
   }
 
@@ -126,6 +140,7 @@ export class WeekTab extends DomsTab {
         onOpen: () => this.showActivitySheet(),
       }),
     );
+    this.markDrawn();
   }
 
   private renderPlannedWeek(body: HTMLElement, week: WeekState): void {
