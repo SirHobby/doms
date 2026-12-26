@@ -1,6 +1,7 @@
 import { setIcon } from "obsidian";
 import {
   QUOTES,
+  quoteCredit,
   quoteOfTheDay,
   resolveCategory,
   type Quote,
@@ -73,7 +74,7 @@ export function renderQuoteWidget(
   body.createDiv({ cls: "doms-widget-quote-text", text: `“${quote.text}”` });
   body.createDiv({
     cls: "doms-widget-quote-author",
-    text: quote.source ? `${quote.author} · ${quote.source}` : quote.author,
+    text: quoteCredit(quote),
   });
 
   if (input.options.reroll && onReroll) {

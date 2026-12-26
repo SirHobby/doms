@@ -54,6 +54,7 @@ const BY_CATEGORY: Record<string, string[]> = {
   anime: ["sparkles", "star"],
   games: ["shield", "sword"],
   philosophy: ["scroll-text", "book-open"],
+  fake: ["laugh", "smile"],
 };
 
 /** Last resort. Present in every Lucide version Obsidian has shipped. */

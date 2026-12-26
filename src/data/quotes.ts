@@ -1,21 +1,27 @@
 /**
  * Quote bank for the "Need motivation?" button.
  *
- * Every line here is attributed to a real speaker or a named character. Nothing
- * is invented and nothing is attributed on vibes — this niche is full of
+ * Every line in this file is attributed to a real speaker or a named character.
+ * Nothing is invented and nothing is attributed on vibes — this niche is full of
  * generated listicle quotes credited to whoever sounds plausible, and a
- * misattributed line is worse than no line.
+ * misattributed line is worse than no line. The jokes live in quotes-fake.ts and
+ * are labelled wherever they appear.
  *
  * `category` drives which ASCII piece is drawn above the quote.
  */
 import { daysBetween, today, type CivilDate } from "./dates";
+import { FAKE_QUOTES } from "./quotes-fake";
 
-export type QuoteCategory =
-  | "lifting"
-  | "combat"
-  | "anime"
-  | "games"
-  | "philosophy";
+export const QUOTE_CATEGORIES = [
+  "lifting",
+  "combat",
+  "anime",
+  "games",
+  "philosophy",
+  "fake",
+] as const;
+
+export type QuoteCategory = (typeof QUOTE_CATEGORIES)[number];
 
 export interface Quote {
   /** The short, punchy form. Always present. */
@@ -32,7 +38,7 @@ export interface Quote {
   category: QuoteCategory;
 }
 
-export const QUOTES: readonly Quote[] = [
+const REAL_QUOTES: readonly Quote[] = [
   // --- golden era ---------------------------------------------------------
   { category: "lifting", author: "Arnold Schwarzenegger", text: "The last three or four reps is what makes the muscle grow.", long: "The last three or four reps is what makes the muscle grow. This area of pain divides a champion from someone who is not a champion." },
   { category: "lifting", author: "Arnold Schwarzenegger", text: "The mind is the limit. As long as the mind can envision it, you can achieve it.", long: "The mind is the limit. As long as the mind can envision the fact that you can do something, you can do it." },
@@ -261,6 +267,15 @@ export const QUOTES: readonly Quote[] = [
   { category: "anime", author: "Sasuke Uchiha", source: "Naruto", text: "My only goal is in the darkness." },
 ];
 
+/** Everything the plugin ships with, real and fake. */
+export const QUOTES: readonly Quote[] = [...REAL_QUOTES, ...FAKE_QUOTES];
+
+/** Who said it, and where. For a fake one, that nobody did. */
+export function quoteCredit(quote: Quote): string {
+  const detail = quote.category === "fake" ? "Fake quote" : quote.source;
+  return detail ? `${quote.author} · ${detail}` : quote.author;
+}
+
 /**
  * Day number used to seed the quote of the day.
  *
@@ -307,6 +322,10 @@ const CATEGORY_ALIASES: Record<string, QuoteCategory> = {
   philosophy: "philosophy",
   stoicism: "philosophy",
   stoic: "philosophy",
+  fake: "fake",
+  funny: "fake",
+  joke: "fake",
+  parody: "fake",
 };
 
 /** Maps a user-written category onto a real one, or null for "any". */

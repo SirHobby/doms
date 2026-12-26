@@ -1,6 +1,10 @@
 import { App, TFile, normalizePath } from "obsidian";
 import { normalizeRoot } from "./paths";
-import { QUOTES, type Quote, type QuoteCategory } from "./quotes";
+import {
+  QUOTE_CATEGORIES,
+  QUOTES,
+  type Quote,
+} from "./quotes";
 
 /**
  * The quote bank, overridable from the vault.
@@ -16,13 +20,6 @@ export const QUOTES_FILENAME = "motivation.json";
 export function quotesPath(root: string): string {
   return normalizePath(`${normalizeRoot(root)}/${QUOTES_FILENAME}`);
 }
-
-const CATEGORIES: readonly QuoteCategory[] = [
-  "lifting",
-  "combat",
-  "anime",
-  "games",
-];
 
 function str(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -49,15 +46,15 @@ export function parseQuoteBank(raw: string): Quote[] {
     const author = str(item.author);
     if (!text || !author) continue;
 
-    const category = str(item.category) as QuoteCategory | null;
+    const named = str(item.category);
+    const category = QUOTE_CATEGORIES.find((known) => known === named);
 
     quotes.push({
       text,
       author,
       long: str(item.long) ?? undefined,
       source: str(item.source) ?? undefined,
-      category:
-        category && CATEGORIES.includes(category) ? category : "lifting",
+      category: category ?? "lifting",
     });
   }
   return quotes;

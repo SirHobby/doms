@@ -117,7 +117,7 @@ category: stoicism
 ```
 ````
 
-Categories: `lifting`, `combat`, `anime`, `games`, `philosophy`. Omit for any.
+Categories: `lifting`, `combat`, `anime`, `games`, `philosophy`, `fake`. Omit for any. The fake ones are jokes, and say so.
 
 **Quick log**: a big button straight to the logging screen.
 

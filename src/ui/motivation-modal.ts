@@ -1,5 +1,5 @@
 import { Modal } from "obsidian";
-import { pickQuote, quoteText, QUOTES, type Quote } from "../data/quotes";
+import { pickQuote, quoteCredit, quoteText, QUOTES, type Quote } from "../data/quotes";
 import { loadQuoteBank } from "../data/quote-store";
 import type DomsPlugin from "../main";
 import { renderQuoteIcon } from "./quote-icon";
@@ -75,9 +75,7 @@ export class MotivationModal extends Modal {
     if (this.iconEl) renderQuoteIcon(this.iconEl, quote);
 
     this.quoteEl?.setText(`“${quoteText(quote)}”`);
-    this.authorEl?.setText(
-      quote.source ? `${quote.author} · ${quote.source}` : quote.author,
-    );
+    this.authorEl?.setText(quoteCredit(quote));
   }
 
   onClose(): void {
