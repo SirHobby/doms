@@ -105,6 +105,17 @@ export class SheetHeader extends Component {
     this.backEl?.setAttribute("aria-label", first ? BACK_TO_WEEK : "Back");
   }
 
+  /** Moves the sheet to another day without anybody having picked it. */
+  setDate(date: CivilDate): void {
+    this.date = date;
+    this.paint();
+  }
+
+  /** The date is the same, but "Today" may no longer be the word for it. */
+  repaint(): void {
+    this.paint();
+  }
+
   focusTitle(): void {
     this.titleEl?.focus({ preventScroll: true });
   }

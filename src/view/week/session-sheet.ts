@@ -1,7 +1,17 @@
 import { Component, type App } from "obsidian";
-import { today, type CivilDate, type WeekDay } from "../../data/dates";
+import {
+  isSameDate,
+  today,
+  type CivilDate,
+  type WeekDay,
+} from "../../data/dates";
 import type { DayContents } from "../../data/day-book";
-import { draftDate, newDraft, type SessionDraft } from "../../data/drafts";
+import {
+  draftDate,
+  isWorthKeeping,
+  newDraft,
+  type SessionDraft,
+} from "../../data/drafts";
 import type { LiftEntry } from "../../data/lifts";
 import { countSets, type MuscleGroup } from "../../data/muscles";
 import { nth } from "../../data/nth";
@@ -93,6 +103,8 @@ export class SessionSheet extends Component {
   private draft: SessionDraft;
 
   private header: SheetHeader | null = null;
+  /** The date is today's because it was today, not because somebody chose it. */
+  private isForToday: boolean;
   private pages: SheetPages | null = null;
   private grid: CountGrid | null = null;
   private totalEl: HTMLElement | null = null;
@@ -108,6 +120,7 @@ export class SessionSheet extends Component {
     super();
     const { template, draft } = options;
     this.draft = draft ?? newDraft(template.id, options.date ?? today());
+    this.isForToday = isSameDate(draftDate(this.draft), today());
     // Count up during the session rather than editing a pre-filled plan down. A
     // restored draft brings back both the planned rows and any body parts the
     // user added before they walked away.
@@ -393,8 +406,21 @@ export class SessionSheet extends Component {
     this.paint();
   }
 
+  /**
+   * Midnight, or the morning after. A sheet opened yesterday and never touched is
+   * for whenever it does get used, so it moves on. One with anything on it stays
+   * with the day it was started, and says so instead of "Today".
+   */
+  dayChanged(): void {
+    if (this.isForToday && !isWorthKeeping(this.draft)) {
+      this.header?.setDate(today());
+      this.onDateChanged(today());
+    } else this.header?.repaint();
+  }
+
   /** The draft follows the day it is for, rather than staying under the old key. */
   private onDateChanged(date: CivilDate): void {
+    this.isForToday = isSameDate(date, today());
     this.draft = this.options.onMove?.(this.draft, date) ?? this.draft;
 
     // A lift card's history line is relative to the sheet's date, so a

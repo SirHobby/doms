@@ -90,8 +90,20 @@ export class DomsView extends ItemView {
    * the current year while you were reading it.
    */
   private redrawIfStale(): void {
+    if (this.tab?.isStale()) this.redraw();
+  }
+
+  /** Midnight. A sheet decides for itself what that means for its workout. */
+  dayChanged(): void {
+    if (this.tab instanceof WeekTab && this.tab.isBusy) this.tab.dayChanged();
+    else this.redraw();
+  }
+
+  /** Draws the current tab again where it stands, unless it is being used. */
+  redraw(): void {
     const { tab } = this;
-    if (!tab?.isStale()) return;
+    if (!tab || tab.isBusy) return;
+    this.applyAccent();
     const { scrollTop } = this.contentEl;
     this.removeChild(tab);
     this.showTab(tab);

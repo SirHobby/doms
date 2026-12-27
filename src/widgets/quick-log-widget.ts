@@ -1,6 +1,7 @@
 import { findTemplate, type Template } from "../data/templates";
 import { renderIcon } from "../ui/icon";
 import type { WidgetSource } from "./options";
+import { own } from "../data/lookup";
 
 export interface QuickLogOptions {
   /** Template id to pre-select, or null to land on the week. */
@@ -76,7 +77,7 @@ export function resolveSession(
   const key = value.trim().toLowerCase();
   if (!key) return null;
 
-  const alias = SESSION_ALIASES[key];
+  const alias = own(SESSION_ALIASES, key);
   if (alias) return alias;
 
   return templates.find((t) => t.id.toLowerCase() === key)?.id ?? null;

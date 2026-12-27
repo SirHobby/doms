@@ -71,7 +71,12 @@ export abstract class DomsTab extends Component {
    * tear down the undo toast that logging just put up.
    */
   isStale(): boolean {
-    return this.fingerprint() !== this.drawnFrom;
+    return !this.isBusy && this.fingerprint() !== this.drawnFrom;
+  }
+
+  /** True while a redraw would take something out of the user's hands. */
+  get isBusy(): boolean {
+    return false;
   }
 
   /** Records that the screen now matches the vault. */

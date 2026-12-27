@@ -201,7 +201,12 @@ export function normalizeDrafts(raw: unknown): DraftMap {
     const draft = normalizeDraft(value);
     // Filed by what it says, not by where it was: one under the wrong key could
     // be seen on the week and never be got rid of.
-    if (draft) out[keyOf(draft)] = draft;
+    if (!draft) continue;
+    // 0.4.0 drops the field that tells two workouts for one day apart. They are
+    // still two workouts.
+    const placed = { ...draft };
+    for (let copy = 2; keyOf(placed) in out; copy++) placed.copy = copy;
+    out[keyOf(placed)] = placed;
   }
   return out;
 }

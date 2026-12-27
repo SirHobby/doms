@@ -11,6 +11,7 @@
  */
 import { daysBetween, today, type CivilDate } from "./dates";
 import { FAKE_QUOTES } from "./quotes-fake";
+import { own } from "./lookup";
 
 export const QUOTE_CATEGORIES = [
   "lifting",
@@ -330,7 +331,7 @@ const CATEGORY_ALIASES: Record<string, QuoteCategory> = {
 /** Maps a user-written category onto a real one, or null for "any". */
 export function resolveCategory(value: string | undefined): QuoteCategory | null {
   if (!value) return null;
-  return CATEGORY_ALIASES[value.trim().toLowerCase()] ?? null;
+  return own(CATEGORY_ALIASES, value.trim().toLowerCase()) ?? null;
 }
 
 let lastIndex = -1;

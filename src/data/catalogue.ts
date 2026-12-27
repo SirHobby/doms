@@ -24,6 +24,7 @@ import {
   uncapitalize,
 } from "./muscles";
 import { ownActivities, ownParts } from "./own";
+import { own } from "./lookup";
 
 export type Kind = "part" | "activity";
 
@@ -277,7 +278,7 @@ export function searchItems(text: string): SearchResult {
   const key = fold(text);
   if (!key) return { hits: [], close: [] };
 
-  const several = SEVERAL[key] ?? [];
+  const several = own(SEVERAL, key) ?? [];
   const hits: Array<Hit & { rank: number }> = [];
   const close: Array<Hit & { rank: number }> = [];
 

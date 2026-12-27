@@ -43,6 +43,21 @@ export function convertWeight(
   return Math.round(pounds * 100) / 100;
 }
 
+/**
+ * A weight as typed, or null if it is not one.
+ *
+ * Half the world writes 82,5, and phone keypads there offer no other mark. With
+ * three digits after it, a comma is a thousands separator: nobody loads a bar to
+ * the thousandth.
+ */
+export function parseWeight(raw: string): number | null {
+  const text = raw.trim();
+  const value = Number(
+    /^\d{1,3},\d{3}$/.test(text) ? text.replace(",", "") : text.replace(",", "."),
+  );
+  return text !== "" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
 /** The nearest weight you can load, never less than one step. */
 export function roundToPlates(value: number, unit: WeightUnit): number {
   const step = WEIGHT_STEP[unit];

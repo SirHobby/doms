@@ -1,18 +1,24 @@
 import { debounce, Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { DOMS_DISPLAY_NAME, DOMS_ICON, VIEW_TYPE_DOMS } from "./constants";
-import { today, weekKeyFor } from "./data/dates";
+import { formatIsoDate, today, weekKeyFor } from "./data/dates";
 import { DomsData } from "./data/doms-data";
 import { readOwnListsFrom } from "./data/own";
 import {
   draftKey,
   isWorthKeeping,
   keyOf,
-  normalizeDrafts,
   sweepDrafts,
   type DraftMap,
   type SessionDraft,
 } from "./data/drafts";
 import { DomsSettingTab } from "./settings/settings-tab";
+import {
+  mergeStored,
+  readStored,
+  sameStored,
+  toFile,
+  type Stored,
+} from "./settings/stored";
 import { DomsSettings, normalizeSettings } from "./settings/types";
 import { DomsView } from "./view/doms-view";
 import { registerWidgets } from "./widgets/register";
@@ -40,6 +46,17 @@ export default class DomsPlugin extends Plugin {
     weightUnit: this.settings.weightUnit,
     liftGoals: this.settings.liftGoals,
   }));
+
+  /** Settings written by a newer version on another device. Kept, never read. */
+  private unknown: Record<string, unknown> = {};
+  /** The file as this device last read or wrote it: what a merge starts from. */
+  private saved: Stored | null = null;
+  /** Saves wait for each other, or two could each miss what the other wrote. */
+  private saving: Promise<unknown> = Promise.resolve();
+  /** One notice per run of failed saves, not one per tap. */
+  private saveFailed = false;
+  /** The day it was when anybody last looked. */
+  private day = formatIsoDate(today());
 
   /**
    * Every stepper tap would otherwise be a write to data.json. Counting a set is
@@ -94,6 +111,47 @@ export default class DomsPlugin extends Plugin {
     registerWidgets(this);
 
     this.addSettingTab(new DomsSettingTab(this.app, this));
+
+    this.watchClockAndFile();
+  }
+
+  /** Obsidian saw data.json change without us: another device, through sync. */
+  override async onExternalSettingsChange(): Promise<void> {
+    await this.takeInFile();
+  }
+
+  /**
+   * Obsidian stays open for days, on a phone in the background and on a computer
+   * in plain sight, so "today" and data.json both change under an open view.
+   */
+  private watchClockAndFile(): void {
+    this.registerInterval(
+      window.setInterval(() => void this.noticeNewDay(), 60_000),
+    );
+    // Obsidian does not say on every platform that the file changed, so coming
+    // back to the app is when we look.
+    const back = () => {
+      void this.takeInFile().then(() => this.noticeNewDay());
+    };
+    this.registerDomEvent(window, "focus", back);
+    this.registerDomEvent(document, "visibilitychange", () => {
+      if (document.visibilityState === "visible") back();
+      // A phone may never wake the app again: write what is still waiting.
+      else this.flushDrafts.run();
+    });
+    this.register(() => {
+      this.flushDrafts.run();
+    });
+  }
+
+  private async noticeNewDay(): Promise<void> {
+    const now = formatIsoDate(today());
+    if (now === this.day) return;
+    this.day = now;
+    await this.resolvePendingPlan();
+    this.eachView((view) => {
+      view.dayChanged();
+    });
   }
 
   // No onunload: registerView, registerEvent and the register* helpers already
@@ -166,19 +224,81 @@ export default class DomsPlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    const raw = (await this.loadData()) as Record<string, unknown> | null;
-    this.settings = normalizeSettings(raw);
+    const raw: unknown = await this.loadData();
+    // Read twice, on purpose. Settings are changed in place, and a base that
+    // changed along with them would make every change look like none.
+    this.saved = readStored(raw);
+    const stored = readStored(raw);
+    this.settings = stored?.settings ?? normalizeSettings(null);
+    this.unknown = stored?.unknown ?? {};
     // Swept on load, so an abandoned draft costs nothing and never needs its own
     // write to clear.
-    this.drafts = sweepDrafts(normalizeDrafts(raw?.drafts));
+    this.drafts = sweepDrafts(stored?.drafts ?? {});
   }
 
   /**
    * Settings and drafts share one file. They are written together so that saving
-   * either cannot drop the other.
+   * either cannot drop the other, and only after taking in whatever another
+   * device has written there since.
+   *
+   * Never rejects. What is in memory is still right when a write fails, and the
+   * next save tries again, so all there is to do is say so.
    */
-  private persist(): Promise<void> {
-    return this.saveData({ ...this.settings, drafts: this.drafts });
+  private async persist(): Promise<void> {
+    let news = false;
+    try {
+      news = await this.inTurn(async () => {
+        const merged = await this.mergeFile();
+        const mine = this.stored();
+        const file = JSON.parse(JSON.stringify(toFile(mine))) as unknown;
+        await this.saveData(file);
+        this.saved = readStored(file);
+        return merged;
+      });
+      this.saveFailed = false;
+    } catch (error) {
+      if (!this.saveFailed) this.reportError(error);
+      this.saveFailed = true;
+    }
+    if (news) this.redrawViews();
+  }
+
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.saving.then(work);
+    this.saving = next.catch(() => undefined);
+    return next;
+  }
+
+  private stored(): Stored {
+    return { settings: this.settings, drafts: this.drafts, unknown: this.unknown };
+  }
+
+  /** Reads what another device saved. True if there was anything new in it. */
+  private async takeInFile(): Promise<void> {
+    if (!(await this.inTurn(() => this.mergeFile()))) return;
+    await this.resolvePendingPlan();
+    this.redrawViews();
+  }
+
+  private async mergeFile(): Promise<boolean> {
+    let theirs: Stored | null;
+    try {
+      theirs = readStored(await this.loadData());
+    } catch {
+      // Caught half written by a sync service. It will be whole next time.
+      theirs = null;
+    }
+    // Nothing saved yet can also mean a new device, up before its settings have
+    // synced. What it holds then is only the defaults, and must not win.
+    const saved = this.saved ?? readStored({});
+    if (!theirs || !saved || sameStored(theirs, saved)) return false;
+
+    const merged = mergeStored(saved, this.stored(), theirs);
+    this.settings = merged.settings;
+    this.drafts = merged.drafts;
+    this.unknown = merged.unknown;
+    this.saved = theirs;
+    return true;
   }
 
   async saveSettings(): Promise<void> {
@@ -219,7 +339,10 @@ export default class DomsPlugin extends Plugin {
   /** Drops a draft: committed, moved to another day, or discarded. */
   clearDraft(draft: SessionDraft): void {
     delete this.drafts[keyOf(draft)];
+    // At once: closing the app right after logging would otherwise bring the
+    // workout back as unfinished, one tap from being logged again.
     this.flushDrafts();
+    this.flushDrafts.run();
   }
 
   getDraft(templateId: string, dateIso: string): SessionDraft | null {
@@ -228,9 +351,21 @@ export default class DomsPlugin extends Plugin {
 
   /** Push a settings change into every open view without a reload. */
   private refreshViews(): void {
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_DOMS)) {
-      const view = leaf.view;
-      if (view instanceof DomsView) view.refresh();
+    this.eachView((view) => {
+      view.refresh();
+    });
+  }
+
+  /** The same, for news that arrived by itself: nothing in use is disturbed. */
+  private redrawViews(): void {
+    this.eachView((view) => {
+      view.redraw();
+    });
+  }
+
+  private eachView(run: (view: DomsView) => void): void {
+    for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE_DOMS)) {
+      if (view instanceof DomsView) run(view);
     }
   }
 }

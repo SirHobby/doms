@@ -69,6 +69,8 @@ export class WeekTab extends DomsTab {
   /** The one line with an Undo button. A new one replaces it. */
   private toast: UndoToast | null = null;
   private days: DaysSection | null = null;
+  /** The workout being counted, while there is one. */
+  private sheet: SessionSheet | null = null;
   private summary: WeekSummary | null = null;
   /**
    * Whether saved days show what can be done to them. Kept here so it outlives a
@@ -80,12 +82,17 @@ export class WeekTab extends DomsTab {
   private justLogged: string | null = null;
 
   /**
-   * An open sheet is never stale. It holds a workout being counted, and leaving
-   * it goes through showWeek, which reads the vault fresh anyway. Nor is a page
-   * with a name half typed on it.
+   * An open sheet holds a workout being counted, and leaving it goes through
+   * showWeek, which reads everything fresh anyway. The same goes for a page with
+   * a name half typed on it.
    */
-  override isStale(): boolean {
-    return !this.sheetOpen && !this.days?.isBusy && super.isStale();
+  override get isBusy(): boolean {
+    return this.sheetOpen || (this.days?.isBusy ?? false);
+  }
+
+  /** Midnight, with a sheet open. */
+  dayChanged(): void {
+    this.sheet?.dayChanged();
   }
 
   /**
@@ -142,6 +149,7 @@ export class WeekTab extends DomsTab {
     this.bodyChildren = [];
     this.toast = null;
     this.days = null;
+    this.sheet = null;
     this.summary = null;
     this.bodyEl?.empty();
     return this.bodyEl;
@@ -426,7 +434,7 @@ export class WeekTab extends DomsTab {
     const body = this.openSheet();
     if (!body) return;
 
-    this.mount(
+    this.sheet = this.mount(
       new SessionSheet(body, {
         template,
         draft: way.draft ?? this.draftFor(templateId),
@@ -659,6 +667,7 @@ export class WeekTab extends DomsTab {
     this.motivateEl = null;
     this.toast = null;
     this.days = null;
+    this.sheet = null;
     this.summary = null;
     super.onunload();
   }

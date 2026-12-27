@@ -2,6 +2,7 @@ import { App, TFile } from "obsidian";
 import type { ContentVideo } from "./content-videos";
 import { ideasFolder, rehabFolder } from "./paths";
 import { markdownFilesIn } from "./vault-files";
+import { own } from "./lookup";
 
 export type ContentCategory = "ideas" | "rehab";
 
@@ -88,7 +89,7 @@ export function bodyRegion(
   // The one starter note whose split and region disagree.
   if (group === "pull" && slug === "lower-back") return "spine";
   if (group === "other" && WHOLE_BODY_IDEAS.includes(slug)) return "whole body";
-  return SPLIT_REGIONS[group] ?? group;
+  return own(SPLIT_REGIONS, group) ?? group;
 }
 
 export function groupRank(group: string): number {
@@ -97,7 +98,7 @@ export function groupRank(group: string): number {
 }
 
 export function groupLabel(group: string): string {
-  return GROUP_LABELS[group] ?? toLabel(group);
+  return own(GROUP_LABELS, group) ?? toLabel(group);
 }
 
 /**

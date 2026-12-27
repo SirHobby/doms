@@ -1,7 +1,7 @@
 import { Component } from "obsidian";
 import { describeLastLift, prefillWeight, type LiftEntry } from "../../data/lifts";
 import type { MainLift } from "../../data/templates";
-import { formatWeight, WEIGHT_STEP, type WeightUnit } from "../../settings/units";
+import { formatWeight, parseWeight, WEIGHT_STEP, type WeightUnit } from "../../settings/units";
 import { iconButton } from "../../ui/icon";
 
 /**
@@ -192,10 +192,7 @@ export class LiftCard extends Component {
   }
 
   private onWeightInput(raw: string): void {
-    const trimmed = raw.trim();
-    const parsed = Number(trimmed);
-    const weight =
-      trimmed !== "" && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    const weight = parseWeight(raw);
     // Clearing the box while a logged set is selected would have to delete
     // that set, which the remove button already does more clearly — so an
     // empty value only ever blanks the draft.

@@ -39,7 +39,7 @@ import {
   TITLE_SIZE_LABELS,
   TitleSize,
 } from "./types";
-import { isWeightUnit, WEIGHT_UNIT_LABELS, WEIGHT_UNITS } from "./units";
+import { isWeightUnit, parseWeight, WEIGHT_UNIT_LABELS, WEIGHT_UNITS } from "./units";
 
 export class DomsSettingTab extends PluginSettingTab {
   constructor(
@@ -262,17 +262,13 @@ export class DomsSettingTab extends PluginSettingTab {
             .setPlaceholder("No goal")
             .setValue(current ? String(current) : "")
             .onChange(async (value) => {
-              const trimmed = value.trim();
-              const parsed = Number(trimmed);
+              const parsed = parseWeight(value);
               const goals = { ...this.plugin.settings.liftGoals };
 
               // An empty or unusable field clears the goal rather than storing
               // a zero, so "no goal" has one representation everywhere.
-              if (trimmed === "" || !Number.isFinite(parsed) || parsed <= 0) {
-                delete goals[lift.id];
-              } else {
-                goals[lift.id] = Math.round(parsed * 100) / 100;
-              }
+              if (parsed === null) delete goals[lift.id];
+              else goals[lift.id] = Math.round(parsed * 100) / 100;
 
               this.plugin.settings.liftGoals = goals;
               await this.plugin.saveSettings();
