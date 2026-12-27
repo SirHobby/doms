@@ -203,20 +203,38 @@
   );
 }
 
-/* The floating bar covers more than that on some phones, and Obsidian says how
-   much. The last thing on the week is a button, so it has to clear it. */
-.is-phone.is-floating-nav .doms-view .doms-panelhost {
+/* How much of the page Obsidian's own buttons cover on a phone. What it says it
+   needs stops 16px short of them on Android, where they are drawn by the phone and
+   not by the page, and short of them too on an iPhone with a home button. So this
+   is whichever is most: what it says, where its bar stands, or where the phone put
+   it. A keyboard covers them, and takes its own height off the page. */
+.is-phone:is(.is-floating-nav, .auto-full-screen) .doms-view {
+  --doms-native-bar: var(--native-toolbar-clearance, 0px);
+  --doms-nav: max(
+    0px,
+    var(--view-bottom-spacing, var(--doms-bottom-clearance)),
+    var(--navbar-bottom-offset, 0px) + var(--navbar-height, 0px) -
+      var(--keyboard-height, 0px),
+    var(--doms-native-bar) - var(--keyboard-height, 0px)
+  );
+}
+
+/* An unfolded phone has them down the side instead. */
+.is-phone.has-native-bar:is(.is-floating-nav, .auto-full-screen) .doms-view {
+  --doms-native-bar: 0px;
+}
+
+/* The last thing on the week is a button, so it has to clear them. */
+.is-phone:is(.is-floating-nav, .auto-full-screen) .doms-view .doms-panelhost {
   padding-bottom: max(
     calc(var(--doms-bottom-clearance) + env(safe-area-inset-bottom)),
-    calc(16px + var(--view-bottom-spacing, var(--doms-bottom-clearance)))
+    calc(16px + var(--doms-nav))
   );
 }
 
 /* And, on a phone, clear of Obsidian's floating bar. */
-.is-phone.is-floating-nav .doms-view .doms-content {
-  scroll-padding-bottom: calc(
-    12px + var(--view-bottom-spacing, var(--doms-bottom-clearance))
-  );
+.is-phone:is(.is-floating-nav, .auto-full-screen) .doms-view .doms-content {
+  scroll-padding-bottom: calc(12px + var(--doms-nav));
 }
 
 .doms-view .doms-panel {
@@ -2852,10 +2870,10 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   scroll-padding-block: calc(var(--doms-touch) + 12px) 84px;
 }
 
-.is-phone.is-floating-nav .doms-view.has-sheet .doms-content {
-  scroll-padding-bottom: calc(
-    84px + var(--view-bottom-spacing, var(--doms-bottom-clearance))
-  );
+.is-phone:is(.is-floating-nav, .auto-full-screen)
+  .doms-view.has-sheet
+  .doms-content {
+  scroll-padding-bottom: calc(84px + var(--doms-nav));
 }
 
 .doms-view.has-sheet .doms-tabstrip {
@@ -2904,10 +2922,8 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   background-color: var(--background-primary);
 }
 
-.is-phone.is-floating-nav .doms-view .doms-bar {
-  padding-bottom: calc(
-    10px + var(--view-bottom-spacing, var(--doms-bottom-clearance))
-  );
+.is-phone:is(.is-floating-nav, .auto-full-screen) .doms-view .doms-bar {
+  padding-bottom: calc(12px + var(--doms-nav));
 }
 
 .doms-view .doms-bar .doms-button {
@@ -2955,12 +2971,10 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 
 /* There is no pinned button here until something is picked, so nothing else keeps
    the second choice out from under Obsidian's floating bar. */
-.is-phone.is-floating-nav
+.is-phone:is(.is-floating-nav, .auto-full-screen)
   .doms-view
   .doms-pages.is-picking:has(> .doms-bar.is-hidden) {
-  padding-bottom: calc(
-    var(--doms-gap) + var(--view-bottom-spacing, var(--doms-bottom-clearance))
-  );
+  padding-bottom: calc(var(--doms-gap) + var(--doms-nav));
 }
 
 .doms-view .doms-kinds {
@@ -3523,23 +3537,24 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   bottom: 78px;
 }
 
-.is-phone.is-floating-nav .doms-view .doms-toast {
-  bottom: calc(8px + var(--view-bottom-spacing, var(--doms-bottom-clearance)));
+.is-phone:is(.is-floating-nav, .auto-full-screen) .doms-view .doms-toast {
+  bottom: calc(12px + var(--doms-nav));
 }
 
-.is-phone.is-floating-nav .doms-view .doms-toast.is-raised {
-  bottom: calc(78px + var(--view-bottom-spacing, var(--doms-bottom-clearance)));
+.is-phone:is(.is-floating-nav, .auto-full-screen)
+  .doms-view
+  .doms-toast.is-raised {
+  bottom: calc(82px + var(--doms-nav));
 }
 
 .doms-view.has-toast .doms-content {
   scroll-padding-bottom: min(40%, 6.5em + 84px);
 }
 
-.is-phone.is-floating-nav .doms-view.has-toast .doms-content {
-  scroll-padding-bottom: min(
-    40%,
-    6.5em + 84px + var(--view-bottom-spacing, var(--doms-bottom-clearance))
-  );
+.is-phone:is(.is-floating-nav, .auto-full-screen)
+  .doms-view.has-toast
+  .doms-content {
+  scroll-padding-bottom: min(40%, 6.5em + 84px + var(--doms-nav));
 }
 
 /* Room at the end of the page, so the line never covers the last thing on it. */
