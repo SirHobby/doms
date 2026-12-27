@@ -79,12 +79,12 @@ export default class DomsPlugin extends Plugin {
     // the Advanced URI plugin. It still cold-launches Obsidian: this is "one
     // tap from the home screen to the logging screen", not logging in the
     // background, which a plugin cannot do.
+    //
+    // Told apart by `session`, not by `action`: Obsidian puts the "doms" of the
+    // link itself in params.action, over the action=log the link asked for.
     this.registerObsidianProtocolHandler("doms", (params) => {
-      if (params.action && params.action !== "log") {
-        void this.activateView();
-        return;
-      }
-      void this.quickLog(params.session);
+      if (params.session) void this.quickLog(params.session);
+      else void this.activateView();
     });
 
     registerWidgets(this);
