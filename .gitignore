@@ -1,5 +1,6 @@
 node_modules/
 main.js
+demo-build/
 *.js.map
 
 # Local development only. Not part of the plugin.

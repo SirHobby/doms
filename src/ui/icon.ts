@@ -17,6 +17,15 @@ import { setIcon } from "obsidian";
  * releases either side of the oldest one this plugin supports. That matters
  * because setIcon draws nothing at all, silently, for a name it does not know.
  */
+interface Drawing {
+  /** Lucide's name for it. */
+  name: string;
+  /** Takes you somewhere, so it is drawn at the size for that. */
+  nav: boolean;
+  /** Says something by itself rather than sitting beside words, so it is large. */
+  picture?: boolean;
+}
+
 const ICONS = {
   // Takes you somewhere.
   back: { name: "arrow-left", nav: true },
@@ -35,7 +44,37 @@ const ICONS = {
   video: { name: "play", nav: false },
   log: { name: "dumbbell", nav: false },
   search: { name: "search", nav: false },
-} as const;
+
+  // --- Friends ---
+  // Does something, on a control or beside its words.
+  copy: { name: "copy", nav: false },
+  refresh: { name: "refresh-cw", nav: false },
+  delete: { name: "trash-2", nav: false },
+  suggest: { name: "shuffle", nav: false },
+  react: { name: "smile-plus", nav: false },
+  replies: { name: "message-circle", nav: false },
+  send: { name: "arrow-up", nav: false },
+  writeQuote: { name: "quote", nav: false },
+  // Says what something is.
+  waiting: { name: "hourglass", nav: false },
+  notice: { name: "alert-circle", nav: false },
+  streak: { name: "flame", nav: false },
+  year: { name: "trophy", nav: false },
+  // What somebody did, beside the time they did it.
+  bike: { name: "bike", nav: false },
+  climb: { name: "mountain", nav: false },
+  feet: { name: "footprints", nav: false },
+  water: { name: "waves", nav: false },
+  calm: { name: "leaf", nav: false },
+  game: { name: "medal", nav: false },
+  active: { name: "activity", nav: false },
+  // Large, and the first thing you see of whatever it is on.
+  quote: { name: "quote", nav: false, picture: true },
+  problem: { name: "alert-circle", nav: false, picture: true },
+  first: { name: "sparkles", nav: false, picture: true },
+  record: { name: "trending-up", nav: false, picture: true },
+  week: { name: "calendar-check", nav: false, picture: true },
+} as const satisfies Record<string, Drawing>;
 
 export type ControlIcon = keyof typeof ICONS;
 
@@ -48,9 +87,10 @@ export function renderIcon(
   icon: ControlIcon,
   cls = "",
 ): HTMLElement {
-  const { name, nav } = ICONS[icon];
+  const { name, nav, picture = false }: Drawing = ICONS[icon];
   const el = parent.createSpan({ cls: `doms-icon ${cls}`.trim() });
   el.toggleClass("doms-icon-nav", nav);
+  el.toggleClass("doms-icon-picture", picture);
   el.setAttribute("aria-hidden", "true");
   setIcon(el, name);
   return el;

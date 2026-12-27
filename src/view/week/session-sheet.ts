@@ -27,6 +27,7 @@ import { describeAmount, Picks, suggestDayName } from "../../data/workout";
 import type { WeightUnit } from "../../settings/units";
 import { textButton } from "../../ui/text-button";
 import { CountGrid } from "./count-grid";
+import type { SheetExtra } from "../friends/outside";
 import { LiftCard } from "./lift-card";
 import { SheetHeader } from "./sheet-header";
 import { SheetPages, type PickServices, type StartPage } from "./sheet-pages";
@@ -61,6 +62,8 @@ export interface SessionSheetOptions {
   start?: readonly StartPage[] | undefined;
   picking: PickServices;
   onBack: () => void;
+  /** Drawn above the button that logs it. */
+  extra?: SheetExtra | undefined;
   /**
    * Fires on every edit. The sheet holds nothing on disk, so this is what makes
    * a half-counted workout survive leaving the view.
@@ -313,6 +316,7 @@ export class SessionSheet extends Component {
   }
 
   private renderActions(root: HTMLElement): void {
+    this.options.extra?.(root, this);
     const bar = root.createDiv({ cls: "doms-bar doms-sheet-actions" });
     const commit = textButton(bar, {
       text: "Log",

@@ -16,7 +16,7 @@ export interface TabContext {
   viewEl: HTMLElement;
 }
 
-/** Base for the four tab panels: a banner plus a body. */
+/** Base for the four tab panels, and the Friends page: a banner plus a body. */
 export abstract class DomsTab extends Component {
   abstract readonly id: TabId;
   abstract readonly heading: string;

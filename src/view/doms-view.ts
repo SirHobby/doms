@@ -8,6 +8,9 @@ import {
 } from "../constants";
 import { normalizeRoot } from "../data/paths";
 import type DomsPlugin from "../main";
+import { FriendsTab } from "./friends/friends-tab";
+import { friendsOn } from "./friends/outside";
+import type { Route } from "./friends/page";
 import { TabStrip } from "./tab-strip";
 import { createTab } from "./tabs";
 import { WeekTab } from "./tabs/week-tab";
@@ -95,7 +98,9 @@ export class DomsView extends ItemView {
 
   /** Midnight. A sheet decides for itself what that means for its workout. */
   dayChanged(): void {
-    if (this.tab instanceof WeekTab && this.tab.isBusy) this.tab.dayChanged();
+    const { tab } = this;
+    if (tab instanceof FriendsTab) tab.dayChanged();
+    else if (tab instanceof WeekTab && tab.isBusy) tab.dayChanged();
     else this.redraw();
   }
 
@@ -105,8 +110,10 @@ export class DomsView extends ItemView {
     if (!tab || tab.isBusy) return;
     this.applyAccent();
     const { scrollTop } = this.contentEl;
-    this.removeChild(tab);
-    this.showTab(tab);
+    this.keepingUndo(() => {
+      this.removeChild(tab);
+      this.showTab(tab);
+    });
     this.contentEl.scrollTop = scrollTop;
   }
 
@@ -119,7 +126,16 @@ export class DomsView extends ItemView {
 
   /** Called by the plugin when settings change, so edits show up live. */
   refresh(): void {
-    this.build();
+    this.keepingUndo(() => {
+      this.build();
+    });
+  }
+
+  /** Draws, and puts back the Undo that was on the week before it did. */
+  private keepingUndo(draw: () => void): void {
+    const undo = this.tab instanceof WeekTab ? this.tab.openUndo : null;
+    draw();
+    if (undo && this.tab instanceof WeekTab) this.tab.keepUndo(undo);
   }
 
   /** Jumps to the Week tab and opens a session sheet. */
@@ -128,7 +144,23 @@ export class DomsView extends ItemView {
     if (this.tab instanceof WeekTab) this.tab.openSession(session);
   }
 
+  /** The Friends page sits behind Stats, so that is the tab that stays lit. */
+  openFriends(route: Route): void {
+    const { friends } = this.plugin;
+    if (!friends) return;
+    this.mount(
+      "stats",
+      new FriendsTab(friends, route, () => {
+        this.selectTab("stats");
+      }),
+    );
+    this.contentEl.scrollTop = 0;
+  }
+
   private build(): void {
+    // A setting changed under the Friends page should not throw you out of it,
+    // unless the setting was Friends.
+    const onFriends = this.tab instanceof FriendsTab && friendsOn(this.plugin);
     this.teardown();
 
     // The variable and theme host is the leaf container, not the scrolling
@@ -145,7 +177,8 @@ export class DomsView extends ItemView {
     this.strip = strip;
 
     this.panelHost = root.createDiv({ cls: "doms-panelhost" });
-    this.mountTab(this.activeTabId);
+    if (onFriends) this.openFriends({ screen: "home" });
+    else this.mountTab(this.activeTabId);
   }
 
   /**
@@ -162,18 +195,25 @@ export class DomsView extends ItemView {
   }
 
   private selectTab(id: TabId): void {
-    if (id === this.activeTabId && this.tab) return;
+    if (id === this.activeTabId && this.tab && !(this.tab instanceof FriendsTab)) {
+      return;
+    }
     this.activeTabId = id;
     this.mountTab(id);
     this.contentEl.scrollTop = 0;
   }
 
   private mountTab(id: TabId): void {
+    this.mount(id, createTab(id));
+  }
+
+  private mount(id: TabId, tab: DomsTab): void {
+    this.activeTabId = id;
     if (this.tab) {
       this.removeChild(this.tab);
       this.tab = null;
     }
-    this.showTab(createTab(id));
+    this.showTab(tab);
     this.strip?.setActive(id);
   }
 

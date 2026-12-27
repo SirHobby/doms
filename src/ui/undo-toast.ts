@@ -15,16 +15,28 @@ export interface UndoToastOptions {
   raised?: boolean;
   durationMs?: number;
   onUndo: () => void | Promise<void>;
+  /** The same without what was added each time the page was drawn again under it. */
+  first?: () => void | Promise<void>;
 }
 
 export class UndoToast extends Component {
   private root: HTMLElement | null = null;
+  private readonly endsAt: number;
+  /** Used or timed out, rather than taken down with the page it was on. */
+  private over = false;
 
   constructor(
     private readonly host: HTMLElement,
     private readonly options: UndoToastOptions,
   ) {
     super();
+    this.endsAt = performance.now() + (options.durationMs ?? DEFAULT_DURATION_MS);
+  }
+
+  /** What it takes to show it again for the time it had left, if it had any. */
+  get remaining(): UndoToastOptions | null {
+    const durationMs = this.endsAt - performance.now();
+    return this.over || durationMs <= 0 ? null : { ...this.options, durationMs };
   }
 
   onload(): void {
@@ -52,14 +64,15 @@ export class UndoToast extends Component {
       // that is already gone.
       button.disabled = true;
       const { onUndo } = this.options;
+      this.over = true;
       this.unload();
       await onUndo();
     });
 
-    const timer = window.setTimeout(
-      () => this.unload(),
-      this.options.durationMs ?? DEFAULT_DURATION_MS,
-    );
+    const timer = window.setTimeout(() => {
+      this.over = true;
+      this.unload();
+    }, this.endsAt - performance.now());
     this.register(() => window.clearTimeout(timer));
   }
 

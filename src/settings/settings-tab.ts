@@ -30,6 +30,7 @@ import { exportQuoteBank, QUOTES_FILENAME } from "../data/quote-store";
 import { seedStarterContent } from "../data/seed-content";
 import { ConfirmModal } from "../ui/confirm-modal";
 import { PlanSwitchModal } from "../ui/plan-switch-modal";
+import { addFriendsSetting } from "../view/friends/outside";
 import {
   ACCENT_LABELS,
   ACCENT_PRESETS,
@@ -53,6 +54,7 @@ export class DomsSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
+    addFriendsSetting(containerEl, this.plugin);
     this.renderPlan(containerEl);
     this.renderAppearance(containerEl);
     this.renderCelebration(containerEl);

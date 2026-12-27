@@ -47,9 +47,11 @@ const RULES: readonly IconRule[] = [
   { icons: ["moon", "cloud"], test: /\brest\b|\btroublesome|\bsleep|\btired\b/i },
 ];
 
+const LIFTING = ["dumbbell", "activity"];
+
 /** Used when nothing matches, keyed by the quote's flavour. */
 const BY_CATEGORY: Record<string, string[]> = {
-  lifting: ["dumbbell", "activity"],
+  lifting: LIFTING,
   combat: ["swords", "sword"],
   anime: ["sparkles", "star"],
   games: ["shield", "sword"],
@@ -67,7 +69,7 @@ export function iconNamesForQuote(quote: Quote): string[] {
     if (rule.test.test(haystack)) return [...rule.icons, FALLBACK];
   }
 
-  const byCategory = BY_CATEGORY[quote.category] ?? BY_CATEGORY.lifting;
+  const byCategory = BY_CATEGORY[quote.category] ?? LIFTING;
   return [...byCategory, FALLBACK];
 }
 

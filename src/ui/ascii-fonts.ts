@@ -1,9 +1,9 @@
 /**
  * Precomputed banner strings (spec §7).
  *
- * Five fixed titles do not justify bundling a figlet implementation, so these
+ * Six fixed titles do not justify bundling a figlet implementation, so these
  * are generated once by tools/gen-ascii.mjs and pasted here as literals. That
- * script also owns the per-glyph table; if you need a sixth title, edit it there
+ * script also owns the per-glyph table; if you need a seventh title, edit it there
  * and re-paste rather than hand-editing these strings — every row in a banner
  * must be exactly the same length or the fit calculation is wrong.
  *
@@ -13,7 +13,14 @@
  * fill their cell and tile seamlessly at line-height 1.
  */
 
-export const ASCII_KEYS = ["DOMS", "WEEK", "STATS", "IDEAS", "REHAB"] as const;
+export const ASCII_KEYS = [
+  "DOMS",
+  "WEEK",
+  "STATS",
+  "IDEAS",
+  "REHAB",
+  "FRIENDS",
+] as const;
 
 export type AsciiKey = (typeof ASCII_KEYS)[number];
 
@@ -43,6 +50,11 @@ export const ASCII_COMPACT: Record<AsciiKey, string> = {
     "█▀▀▄ █▀▀▀ █  █ ▄▀▀▄ █▀▀▄",
     "█▀▀▄ █▀▀  █▀▀█ █▄▄█ █▀▀▄",
     "█  █ █▄▄▄ █  █ █  █ █▄▄▀",
+  ].join("\n"),
+  FRIENDS: [
+    "█▀▀▀ █▀▀▄ ▀█▀ █▀▀▀ █▄  █ █▀▀▄ ▄▀▀▀",
+    "█▀▀  █▀▀▄  █  █▀▀  █ ▀▄█ █  █ ▀▀▀▄",
+    "█    █  █ ▄█▄ █▄▄▄ █   █ █▄▄▀ ▀▄▄▀",
   ].join("\n"),
 };
 
@@ -82,5 +94,12 @@ export const ASCII_FULL: Record<AsciiKey, string> = {
     "████  ████  █████ █████ ████ ",
     "█  █  █     █   █ █   █ █   █",
     "█   █ █████ █   █ █   █ ████ ",
+  ].join("\n"),
+  FRIENDS: [
+    "█████ ████  █████ █████ █   █ ████  █████",
+    "█     █   █   █   █     ██  █ █   █ █    ",
+    "████  ████    █   ████  █ █ █ █   █ █████",
+    "█     █  █    █   █     █  ██ █   █     █",
+    "█     █   █ █████ █████ █   █ ████  █████",
   ].join("\n"),
 };

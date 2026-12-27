@@ -40,7 +40,14 @@ import { pickCelebrationImage } from "../../data/celebration-media";
 import { Celebration, type CelebrationTier } from "../../ui/celebration";
 import { ConfirmModal } from "../../ui/confirm-modal";
 import { textButton } from "../../ui/text-button";
-import { UndoToast } from "../../ui/undo-toast";
+import { UndoToast, type UndoToastOptions } from "../../ui/undo-toast";
+import {
+  friendsOn,
+  shareSwitch,
+  workoutLogged,
+  workoutUndone,
+  type SheetExtra,
+} from "../friends/outside";
 import { BonusCard } from "../week/bonus-card";
 import { DaySheet } from "../week/day-sheet";
 import { DaysSection } from "../week/days-section";
@@ -400,12 +407,18 @@ export class WeekTab extends DomsTab {
   }
 
   /** What every logging sheet needs to draw its header and open the date picker. */
-  private sheetChrome(): { app: App; weekStart: WeekDay; onBack: () => void } {
+  private sheetChrome(templateId: string): {
+    app: App;
+    weekStart: WeekDay;
+    onBack: () => void;
+    extra: SheetExtra | undefined;
+  } {
     const { plugin } = this.context;
     return {
       app: plugin.app,
       weekStart: plugin.settings.weekStart,
       onBack: () => this.leaveSheet(),
+      extra: shareSwitch(plugin, templateId),
     };
   }
 
@@ -450,7 +463,7 @@ export class WeekTab extends DomsTab {
         // compares against the workout that actually preceded it.
         lastLift: (liftId, on) => lastLift(data.sessions(), liftId, on),
         saveDay: this.saveDayFor(),
-        ...this.sheetChrome(),
+        ...this.sheetChrome(templateId),
         onDraft: (draft) => plugin.saveDraft(draft),
         onMove: (draft, date) => {
           // Taken out first, so it never makes room for itself.
@@ -560,13 +573,37 @@ export class WeekTab extends DomsTab {
   }
 
   private notify(message: string, onUndo: () => void | Promise<void>): void {
+    this.showUndo({ message, raised: this.sheetOpen, onUndo });
+  }
+
+  private showUndo(options: UndoToastOptions): void {
     if (this.toast) {
       this.removeChild(this.toast);
       this.bodyChildren = this.bodyChildren.filter((child) => child !== this.toast);
     }
-    this.toast = this.mount(
-      new UndoToast(this.context.viewEl, { message, raised: this.sheetOpen, onUndo }),
-    );
+    this.toast = this.mount(new UndoToast(this.context.viewEl, options));
+  }
+
+  /** The Undo still on screen, for the view to hand back after drawing again. */
+  get openUndo(): UndoToastOptions | null {
+    return this.sheetOpen ? null : (this.toast?.remaining ?? null);
+  }
+
+  /**
+   * A workout syncing in draws the week again, a few seconds after you logged
+   * yours or not. That is no reason to take back the offer to undo it.
+   */
+  keepUndo(undo: UndoToastOptions): void {
+    const first = undo.first ?? undo.onUndo;
+    this.showUndo({
+      ...undo,
+      first,
+      onUndo: async () => {
+        await first();
+        // It was made by a page that may be gone. This one is on screen.
+        this.redrawWeek();
+      },
+    });
   }
 
   private async commit(input: {
@@ -584,6 +621,8 @@ export class WeekTab extends DomsTab {
 
     // Streak before the write, so an extension can be detected after it.
     const streakBefore = data.streaks().current;
+    // Only Friends asks, and with it off nobody should pay for the answer.
+    const weekDone = friendsOn(plugin) && data.weekState().complete;
 
     let record: SessionRecord;
     try {
@@ -613,6 +652,8 @@ export class WeekTab extends DomsTab {
     this.leaveSheet();
     this.celebrate(week, streaks, streakBefore);
     this.offerUndo(record, kept);
+    // Last, once the workout is saved and on screen. It never waits or throws.
+    workoutLogged(this.context.plugin, record, { streak: streakBefore, weekDone });
   }
 
   private celebrate(
@@ -656,6 +697,9 @@ export class WeekTab extends DomsTab {
       : ` on ${formatShortDate(record.date)}`;
 
     this.notify(`Logged ${whatWasLogged(record)}${when}.`, async () => {
+      // First, and whether or not the note can go: pressing Undo takes it back from
+      // friends, also when sync has put something else in the note by now.
+      workoutUndone(plugin, record);
       try {
         await plugin.data.undo(record);
         if (draft) plugin.saveDraft(movedTo(draft, draftDate(draft), plugin.drafts));

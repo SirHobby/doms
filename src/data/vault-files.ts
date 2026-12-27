@@ -37,6 +37,14 @@ export function filesIn(
   return found;
 }
 
+/** What the notes with somebody's key for Friends are called. A name can follow. */
+export const KEY_NOTE = "Friends recovery key";
+
+export function isKeyNote(file: TFile): boolean {
+  return file.basename === KEY_NOTE || file.basename.startsWith(`${KEY_NOTE} `);
+}
+
+/** Workouts, ideas and rehab. A key is none of those, wherever somebody moved it. */
 export function markdownFilesIn(app: App, folderPath: string): TFile[] {
-  return filesIn(app, folderPath, "md");
+  return filesIn(app, folderPath, "md").filter((file) => !isKeyNote(file));
 }

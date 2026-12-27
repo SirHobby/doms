@@ -1,7 +1,7 @@
 import esbuild from "esbuild";
 import { builtinModules } from "node:module";
-import { copyFileSync, mkdirSync, watchFile, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { appendFileSync, copyFileSync, mkdirSync, readFileSync, rmSync, watchFile, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // NOTE: this file is a *build script*. It is never bundled into main.js, so the
@@ -10,10 +10,31 @@ import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const isProd = process.argv[2] === "production";
+// The Friends screens running on made-up people, to walk through. Built once,
+// into a folder of its own, and never part of a release:
+//   node esbuild.config.mjs demo [--out DIR]
+const isDemo = process.argv[2] === "demo";
+// The release, except that Friends talks to a server on this computer:
+//   node esbuild.config.mjs local --server http://127.0.0.1:PORT [--out DIR]
+const isLocal = process.argv[2] === "local";
+const outArg = process.argv.indexOf("--out");
+const serverArg = process.argv.indexOf("--server");
+const localServer = serverArg === -1 ? undefined : process.argv[serverArg + 1];
+// No other build takes an address, and no build takes one that is elsewhere.
+if (isLocal !== (serverArg !== -1) || (isLocal && !/^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(localServer ?? ""))) {
+  console.error("[doms] --server goes with `local`, and is http://127.0.0.1:PORT");
+  process.exit(1);
+}
 
 // Dev builds go straight into the throwaway test vault so the Hot Reload plugin
 // can pick them up. Production builds land next to manifest.json for release.
-const outDir = isProd
+const outDir = outArg !== -1
+  ? resolve(process.argv[outArg + 1])
+  : isDemo
+  ? join(root, "demo-build")
+  : isLocal
+  ? join(root, "node_modules/.cache/local-build")
+  : isProd
   ? root
   : join(root, "test-vault", ".obsidian", "plugins", "doms");
 
@@ -25,6 +46,10 @@ function syncStatic() {
   for (const file of STATIC_FILES) {
     copyFileSync(join(root, file), join(outDir, file));
   }
+  if (isDemo) {
+    appendFileSync(join(outDir, "styles.css"), readFileSync(join(root, "src/friends/demo.css")));
+  }
+  if (isDemo || isProd || isLocal) return;
   // Marker file for pjeby/obsidian-hot-reload.
   writeFileSync(join(outDir, ".hotreload"), "");
 }
@@ -50,9 +75,18 @@ const options = {
   platform: "browser",
   logLevel: "info",
   plugins: isProd ? [] : [syncStaticPlugin],
-  sourcemap: isProd ? false : "inline",
+  sourcemap: isProd || isDemo || isLocal ? false : "inline",
   treeShaking: true,
-  minify: isProd,
+  minify: isProd || isLocal,
+  metafile: true,
+  // load.ts imports the demo inside `if (DOMS_DEMO)`. False leaves the import out
+  // before esbuild ever looks for the file.
+  // Undefined has to be spelled out: left alone it would be a global, which
+  // anything else in the app could set.
+  define: {
+    DOMS_DEMO: String(isDemo),
+    DOMS_LOCAL_SERVER: isLocal ? JSON.stringify(localServer) : "undefined",
+  },
   external: [
     "obsidian",
     "electron",
@@ -74,8 +108,16 @@ const options = {
 mkdirSync(outDir, { recursive: true });
 syncStatic();
 
-if (isProd) {
-  await esbuild.build(options);
+if (isProd || isDemo || isLocal) {
+  const { metafile } = await esbuild.build(options);
+  const demoFiles = Object.keys(metafile.inputs).filter((path) => /friends\/demo-/.test(path));
+  // Either way round is a broken build: made-up people in a release, or a demo
+  // with nobody in it.
+  if (isDemo !== demoFiles.length > 0) {
+    rmSync(join(outDir, "main.js"), { force: true });
+    console.error(`[doms] demo code in this build: ${demoFiles.join(", ") || "none"}`);
+    process.exit(1);
+  }
   process.exit(0);
 }
 

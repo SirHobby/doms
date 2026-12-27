@@ -1,4 +1,4 @@
-import { App, TFile, TFolder, normalizePath } from "obsidian";
+import { App, TFile, TFolder, getFrontMatterInfo, normalizePath, parseYaml } from "obsidian";
 import {
   compareDates,
   formatIsoDate,
@@ -33,6 +33,9 @@ export interface StoreConfig {
  * through the metadata cache.
  */
 export class SessionStore {
+  /** The text under each workout logged since the app started, for undo to go by. */
+  private readonly notes = new WeakMap<SessionRecord, string>();
+
   constructor(
     private readonly app: App,
     private readonly config: () => StoreConfig,
@@ -94,7 +97,11 @@ export class SessionStore {
     // reaching into an untyped value a dozen times below.
     const fm: Frontmatter | undefined =
       this.app.metadataCache.getFileCache(file)?.frontmatter;
-    if (!fm || fm.doms !== "session") return null;
+    return fm ? this.toRecord(file, fm) : null;
+  }
+
+  private toRecord(file: TFile, fm: Frontmatter): SessionRecord | null {
+    if (fm.doms !== "session") return null;
 
     const date = parseIsoDate(fm.date);
     if (!date) return null;
@@ -224,7 +231,7 @@ export class SessionStore {
     // wrote. Wait for the cache to catch up before handing back control.
     await this.waitForCache(file);
 
-    return {
+    const record: SessionRecord = {
       file,
       date,
       dateIso,
@@ -241,6 +248,9 @@ export class SessionStore {
       liftUnit: weightUnit,
       minutes,
     };
+    // A text that starts with a block of properties of its own loses that to ours.
+    this.notes.set(record, body.slice(getFrontMatterInfo(body).contentStart).trim());
+    return record;
   }
 
   /**
@@ -346,9 +356,37 @@ export class SessionStore {
     return ids;
   }
 
-  /** Undo. Goes to the vault trash rather than a hard delete. */
+  /**
+   * Undo. Goes to the vault trash rather than a hard delete.
+   *
+   * Two devices that log on the same day before they sync write the same file,
+   * and sync may have put the other one's workout in it by now. So this looks at
+   * the note itself, not at the index, which can be a moment behind.
+   */
   async undo(record: SessionRecord): Promise<void> {
-    await this.app.fileManager.trashFile(record.file);
+    // Sync can have replaced the file as well as what is in it.
+    const file = this.app.vault.getAbstractFileByPath(record.file.path);
+    if (!(file instanceof TFile)) return;
+    if (!(await this.isStill(record, file))) {
+      throw new Error(
+        "That workout's note has changed since you logged it, so it was left as it is.",
+      );
+    }
+    await this.app.fileManager.trashFile(file);
+  }
+
+  private async isStill(record: SessionRecord, file: TFile): Promise<boolean> {
+    const text = await this.app.vault.read(file);
+    const { exists, frontmatter, contentStart } = getFrontMatterInfo(text);
+    const fm: unknown = exists ? parseYaml(frontmatter) : null;
+    if (typeof fm !== "object" || fm === null) return false;
+    const now = this.toRecord(file, fm as Frontmatter);
+    if (now === null || whatItSays(now) !== whatItSays(record)) return false;
+    const mine = plainEnds(this.notes.get(record) ?? "");
+    const below = plainEnds(text.slice(contentStart));
+    // Word for word. Text that was added may be the other device's, and an undo that
+    // says no costs a press, where a wrong one costs somebody their workout.
+    return !this.notes.has(record) || below === mine;
   }
 
   private wouldBeBonus(
@@ -451,6 +489,27 @@ function foldLiftsIntoSets(
     out[muscle] = (out[muscle] ?? 0) + weights.length;
   }
   return out;
+}
+
+/** Windows and some sync tools end lines their own way, which is not another text. */
+function plainEnds(text: string): string {
+  return text.replace(/\r\n/g, "\n").trim();
+}
+
+/** A workout, however its note is laid out and whatever other plugins add to it. */
+function whatItSays(record: SessionRecord): string {
+  const { templateId, dateIso, sets, activity, activities, lifts, minutes } = record;
+  const sorted = (of: object) => Object.entries(of).sort(([a], [b]) => (a < b ? -1 : 1));
+  return JSON.stringify([
+    templateId,
+    dateIso,
+    // Read back, the old "back" is two parts, and it has to be the same here.
+    sorted(migrateSets(sets)),
+    activity,
+    sorted(Object.fromEntries((activities ?? []).map(({ name, minutes: each }) => [name, each]))),
+    sorted(lifts),
+    minutes,
+  ]);
 }
 
 export { parseSets, sumValues, parseMinutes, parseActivities, foldLiftsIntoSets };

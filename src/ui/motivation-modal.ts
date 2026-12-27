@@ -2,6 +2,7 @@ import { Modal } from "obsidian";
 import { pickQuote, quoteCredit, quoteText, QUOTES, type Quote } from "../data/quotes";
 import { loadQuoteBank } from "../data/quote-store";
 import type DomsPlugin from "../main";
+import { addQuoteShare } from "../view/friends/outside";
 import { renderQuoteIcon } from "./quote-icon";
 
 /**
@@ -19,6 +20,9 @@ export class MotivationModal extends Modal {
 
   /** Starts on the built-in list, swaps in the vault bank once it has loaded. */
   private bank: readonly Quote[] = QUOTES;
+
+  /** What is on screen, which may be the long or the short form. */
+  private shown: { quote: Quote; text: string } | null = null;
 
   constructor(private readonly plugin: DomsPlugin) {
     super(plugin.app);
@@ -59,6 +63,8 @@ export class MotivationModal extends Modal {
     done.type = "button";
     done.addEventListener("click", () => this.close());
 
+    addQuoteShare(actions, this.plugin, () => this.shown);
+
     this.paint();
     done.focus();
 
@@ -74,7 +80,9 @@ export class MotivationModal extends Modal {
 
     if (this.iconEl) renderQuoteIcon(this.iconEl, quote);
 
-    this.quoteEl?.setText(`“${quoteText(quote)}”`);
+    const text = quoteText(quote);
+    this.shown = { quote, text };
+    this.quoteEl?.setText(`“${text}”`);
     this.authorEl?.setText(quoteCredit(quote));
   }
 

@@ -105,6 +105,31 @@ activities:
 
 ---
 
+## Friends
+
+*Optional, and off until you turn it on.*
+
+Train alongside up to 15 people you know. Turn it on under **Settings → D.O.M.S → Friends**, pick a name, and send your ID to a friend. Once one of you accepts the other's request, you see each other's workouts, streaks and quotes, and can reply or react. Nobody can look you up. They need your ID, and you decide who gets in.
+
+- **Friends see** the workouts you share, with body parts, sets, minutes and any names you typed yourself. They see quotes, your name and picture, your streak and best streak, how many workouts you logged this month, and the last day you trained. Lift weights only if you switch that on.
+- **Friends don't see** what you log under Rehab, or the text of your notes. Rehab does count in your number of workouts, so somebody who sees everything else you do could guess.
+- **You choose per workout.** A "Share with friends" switch sits above the button that logs it. Your streak and number of workouts go to your friends either way, for as long as Friends is on.
+- **Your recovery key is saved for you,** in the note `Friends recovery key.md` in your D.O.M.S folder. It brings your friends back on a new phone and adds another device, and you can copy it in the settings. Whoever can open your vault can read it and use your account, also when the vault is synced, shared or published, or on a lost phone that isn't locked. If you'd rather not have that, save the key somewhere else and delete the note. If a key gets into the wrong hands, choose **Delete everything** and start a new account.
+
+There are no notifications. Open Friends on the **Stats** tab to see what's new.
+
+### What Friends connects to
+
+- **Network use.** Until you turn Friends on, the plugin makes no network requests. The first one goes out when you create your ID or bring back an account you already had. From then on it connects to one address, `api.doms.fans`, a server run by SirHobby, who makes this plugin. The server passes requests and posts between you and your friends. What you share is encrypted on your device before it is sent, by code in this repository, so the server can't read your posts. It does see your IP address, which accounts are friends, when something is sent, and whether it is a post, a reply or a reaction.
+- **An account.** Friends needs one, and nothing else in the plugin does. It is free, and made without an email address, phone number or password.
+- **Daily totals (server-side telemetry).** The server counts how many accounts there are and how many were active, how many calls it answered, how many failed, and how much of the free plan is used. When at least five people are behind a number, it also keeps how many of them did each kind of thing and how often, how often a limit was reached, how many joined or left, how many friends they have, how much space they use, how many have a picture, the busy hours, how fast the answers were, and the version they use. Nothing in it says who. The plugin itself sends no usage data.
+- **On your device.** Your device's keys and your copy of the feed are kept in Obsidian's own storage. Your recovery key is a note in your vault, and goes wherever your vault goes. The plugin's settings hold a fingerprint of the key, to tell your note from one somebody else put there. It can't be turned back into the key. A program or plugin that can read all these files can copy your keys.
+- **Closed source.** Everything that runs on your device is in this repository. The code of the server is not public.
+
+What is kept, for how long, and how to delete it is in the [privacy policy](https://doms.fans/privacy). Turning Friends off stops the plugin from connecting but keeps your account, and so does uninstalling the plugin. To remove it, choose **Delete everything** in your Friends profile first. Questions: hello@doms.fans
+
+---
+
 ## Widgets
 
 Three blocks you can embed in any note. They are **in-note widgets, not home screen widgets**. Obsidian's mobile apps ship a fixed set of OS widgets and there is no API for a plugin to add to it. For a home screen tap, see [One tap from your home screen](#one-tap-from-your-home-screen) below.
@@ -177,7 +202,7 @@ For a celebration with your own images, point **Settings → Celebration** at a 
 
 **Manually**: download `main.js`, `manifest.json` and `styles.css` from the [latest release](../../releases/latest) into `<vault>/.obsidian/plugins/doms/`, then enable it in Settings → Community plugins.
 
-Works on desktop and mobile. No internet connection required.
+Works on desktop and mobile. No internet connection required, except for [Friends](#friends).
 
 ---
 

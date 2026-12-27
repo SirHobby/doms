@@ -115,6 +115,23 @@ export interface DomsSettings {
   celebrationMode: CelebrationMode;
   celebrationFolder: string;
 
+  /**
+   * Friends. Off until somebody turns it on. The account, and what it may share,
+   * live with the client and not in here: two people can use one vault.
+   */
+  friendsEnabled: boolean;
+  /** Who sees a reply is explained once, before your first one. */
+  friendsRepliesExplained: boolean;
+  /**
+   * When somebody in this vault last said no to sharing workouts, or lift weights.
+   * 0 for never. Only a no is written here. A yes stays with the account it was
+   * given for: two people can share one vault, and neither may turn on the other's.
+   */
+  friendsNoWorkouts: number;
+  friendsNoWeights: number;
+  /** Which recovery keys are really from here. See key-mark.ts. */
+  friendsKeys: KeyMarks;
+
   /** Storage */
   rootFolder: string;
 }
@@ -135,6 +152,11 @@ export const DEFAULT_SETTINGS: DomsSettings = {
   liftGoals: {},
   celebrationMode: "animation",
   celebrationFolder: "",
+  friendsEnabled: false,
+  friendsRepliesExplained: false,
+  friendsNoWorkouts: 0,
+  friendsNoWeights: 0,
+  friendsKeys: {},
   rootFolder: DEFAULT_ROOT_FOLDER,
 };
 
@@ -150,6 +172,32 @@ export function resolveTitleSize(settings: DomsSettings): ResolvedTitleSize {
  * or hand-edited data.json cannot inject a bad value that later phases would
  * have to defend against.
  */
+/**
+ * Fingerprint to whether its account is still there. One that was deleted stays in the
+ * list, or the next merge with another device would bring it back.
+ */
+export type KeyMarks = Readonly<Record<string, boolean>>;
+
+/** Far more than anybody has. Those that still open something go first. */
+const MAX_MARKS = 50;
+
+/** Always in the same order, so that two equal lists look equal. */
+export function readMarks(raw: unknown): KeyMarks {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const marks = Object.entries(raw)
+    .filter((entry): entry is [string, boolean] => /^[0-9a-f]{32}$/.test(entry[0]) && typeof entry[1] === "boolean")
+    .sort(([a, isA], [b, isB]) => (isA === isB ? (a < b ? -1 : 1) : isA ? -1 : 1));
+  return Object.fromEntries(marks.slice(0, MAX_MARKS));
+}
+
+/** The year 5138. After a later one than that, no other could ever be the last. */
+const LAST_TIME = 1e14;
+
+/** A time in milliseconds. One that makes no sense was never. */
+function readTime(raw: unknown): number {
+  return typeof raw === "number" && raw > 0 && raw < LAST_TIME ? raw : 0;
+}
+
 export function normalizeSettings(raw: unknown): DomsSettings {
   const data = (raw ?? {}) as Partial<Record<keyof DomsSettings, unknown>>;
   const accent = data.accent;
@@ -204,6 +252,12 @@ export function normalizeSettings(raw: unknown): DomsSettings {
       typeof data.celebrationFolder === "string"
         ? data.celebrationFolder.trim()
         : DEFAULT_SETTINGS.celebrationFolder,
+    // Anything but a plain yes is a no.
+    friendsEnabled: data.friendsEnabled === true,
+    friendsRepliesExplained: data.friendsRepliesExplained === true,
+    friendsNoWorkouts: readTime(data.friendsNoWorkouts),
+    friendsNoWeights: readTime(data.friendsNoWeights),
+    friendsKeys: readMarks(data.friendsKeys),
     rootFolder:
       typeof data.rootFolder === "string" && data.rootFolder.trim().length > 0
         ? normalizeRoot(data.rootFolder)

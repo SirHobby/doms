@@ -13,6 +13,8 @@ import {
   type DraftMap,
   type SessionDraft,
 } from "./data/drafts";
+import type { Friends } from "./friends/friends";
+import { loadFriends } from "./friends/load";
 import { DomsSettingTab } from "./settings/settings-tab";
 import {
   mergeStored,
@@ -23,6 +25,8 @@ import {
 } from "./settings/stored";
 import { DomsSettings, normalizeSettings } from "./settings/types";
 import { DomsView } from "./view/doms-view";
+import { cameBack, settingsArrived } from "./view/friends/outside";
+import type { Route } from "./view/friends/page";
 import { registerWidgets } from "./widgets/register";
 
 export default class DomsPlugin extends Plugin {
@@ -34,6 +38,9 @@ export default class DomsPlugin extends Plugin {
    * history, and nothing about it should show up in a folder the user reads.
    */
   drafts: DraftMap = {};
+
+  /** Null in a build that has no Friends service, which hides all of it. */
+  friends: Friends | null = null;
 
   /**
    * The data layer. Public so it can be driven from the console before any UI
@@ -106,6 +113,12 @@ export default class DomsPlugin extends Plugin {
     // Told apart by `session`, not by `action`: Obsidian puts the "doms" of the
     // link itself in params.action, over the action=log the link asked for.
     this.registerObsidianProtocolHandler("doms", (params) => {
+      // An invite is told apart by its id, for the same reason. A link to a
+      // workout stays one, whatever else is in it.
+      if ("id" in params && !params.session && this.friends) {
+        void this.openFriends({ screen: "add", text: params.id });
+        return;
+      }
       if (params.session) void this.quickLog(params.session);
       else void this.activateView();
     });
@@ -116,6 +129,9 @@ export default class DomsPlugin extends Plugin {
 
     this.watchClockAndFile();
     this.followRootFolder();
+
+    // Last, and not waited for: the tracker is up whatever this does.
+    void loadFriends(this);
   }
 
   /**
@@ -150,7 +166,11 @@ export default class DomsPlugin extends Plugin {
     // Obsidian does not say on every platform that the file changed, so coming
     // back to the app is when we look.
     const back = () => {
-      void this.takeInFile().then(() => this.noticeNewDay());
+      void this.takeInFile()
+        .then(() => this.noticeNewDay())
+        .then(() => {
+          cameBack(this);
+        });
     };
     this.registerDomEvent(window, "focus", back);
     this.registerDomEvent(document, "visibilitychange", () => {
@@ -187,6 +207,17 @@ export default class DomsPlugin extends Plugin {
     const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_DOMS)[0];
     const view = leaf?.view;
     if (view instanceof DomsView) view.quickLog(session);
+  }
+
+  /** Opens the Friends page, on one of its screens if asked. */
+  async openFriends(route: Route = { screen: "home" }): Promise<void> {
+    await this.activateView();
+    for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE_DOMS)) {
+      if (view instanceof DomsView) {
+        view.openFriends(route);
+        return;
+      }
+    }
   }
 
   /**
@@ -420,6 +451,7 @@ export default class DomsPlugin extends Plugin {
 
   /** The same, for news that arrived by itself: nothing in use is disturbed. */
   private redrawViews(): void {
+    settingsArrived(this);
     this.eachView((view) => {
       view.redraw();
     });

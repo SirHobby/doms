@@ -1,0 +1,50 @@
+
+/* --- demo build only: esbuild.config.mjs adds this to its styles.css ------- */
+
+.doms-view .doms-demo {
+  padding: 6px 8px;
+  border: 1px dashed var(--doms-warn);
+  border-radius: var(--doms-radius);
+}
+
+.doms-view .doms-demo-bar,
+.doms-view .doms-demo-players {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doms-view .doms-demo-players {
+  flex-wrap: wrap;
+  padding-top: 6px;
+  font-size: var(--font-ui-smaller);
+}
+
+.doms-view .doms-demo-mark {
+  color: var(--doms-warn);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+}
+
+.doms-view .doms-demo-select {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  height: 36px;
+}
+
+.doms-view .doms-demo-step {
+  flex: 0 0 auto;
+  color: var(--doms-warn);
+}
+
+.doms-view .doms-demo-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+}
+
+.doms-view .doms-demo-players .doms-demo-select {
+  flex-basis: 100%;
+}

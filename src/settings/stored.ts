@@ -1,6 +1,6 @@
 import { convertDraftLifts, normalizeDrafts, type DraftMap } from "../data/drafts";
 import { convertGoals } from "../data/lifts";
-import { DEFAULT_SETTINGS, normalizeSettings, type DomsSettings } from "./types";
+import { DEFAULT_SETTINGS, normalizeSettings, readMarks, type DomsSettings, type KeyMarks } from "./types";
 import type { WeightUnit } from "./units";
 
 /**
@@ -67,6 +67,10 @@ export function mergeStored(base: Stored, mine: Stored, theirs: Stored): Stored 
   ) as unknown as DomsSettings;
   settings.weightUnit = unit;
   settings.liftGoals = mergeKeys(b.settings.liftGoals, m.settings.liftGoals, t.settings.liftGoals);
+  // The later no. A version that doesn't know the key drops it, which is not a yes.
+  settings.friendsNoWorkouts = Math.max(m.settings.friendsNoWorkouts, t.settings.friendsNoWorkouts);
+  settings.friendsNoWeights = Math.max(m.settings.friendsNoWeights, t.settings.friendsNoWeights);
+  settings.friendsKeys = mergeMarks(m.settings.friendsKeys, t.settings.friendsKeys);
   settings.customDays = mergeList(b.settings.customDays, m.settings.customDays, t.settings.customDays);
   settings.customParts = mergeList(b.settings.customParts, m.settings.customParts, t.settings.customParts);
   settings.customActivities = mergeList(b.settings.customActivities, m.settings.customActivities, t.settings.customActivities);
@@ -85,6 +89,15 @@ export function mergeStored(base: Stored, mine: Stored, theirs: Stored): Stored 
     ),
     unknown: mergeKeys(b.unknown, m.unknown, t.unknown),
   };
+}
+
+/**
+ * Everything either side knows. A version that doesn't know the list drops it, which
+ * must not make the right note look like a stranger's. A deleted account stays deleted.
+ */
+function mergeMarks(mine: KeyMarks, theirs: KeyMarks): KeyMarks {
+  const both = Object.keys({ ...mine, ...theirs });
+  return readMarks(Object.fromEntries(both.map((mark) => [mark, (mine[mark] ?? true) && (theirs[mark] ?? true)])));
 }
 
 /** As it would read back from disk, so two equal things always look equal. */

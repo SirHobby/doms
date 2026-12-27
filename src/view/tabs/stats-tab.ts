@@ -18,6 +18,7 @@ import {
 } from "../../data/stats";
 import type { SessionRecord } from "../../data/types";
 import type { AsciiKey } from "../../ui/ascii-fonts";
+import { addFriendsCard } from "../friends/outside";
 import { BarList } from "../stats/bar-list";
 import { LiftPanel } from "../stats/lift-panel";
 import { MonthCalendar, type CalendarMonth } from "../stats/month-calendar";
@@ -42,7 +43,8 @@ interface RangeZones {
 
 /**
  * Top to bottom: the range selector, streaks beside the counts for the range,
- * the calendar, then lifts and training for the range, and this week.
+ * the calendar, friends if there are any, then lifts and training for the range,
+ * and this week.
  *
  * Streaks, the calendar and this week do not follow the selector. They sit among
  * the parts that do because that is the order you want to read them in, so
@@ -86,6 +88,7 @@ export class StatsTab extends DomsTab {
         cls: "doms-empty",
         text: "No sessions logged yet. The Week tab is where this starts.",
       });
+      this.renderFriends(body);
       return;
     }
 
@@ -103,6 +106,7 @@ export class StatsTab extends DomsTab {
     this.addChild(new MetricCards(body, streaks));
     const counts = body.createDiv({ cls: "doms-range-zone" });
     this.renderActivity(body, sessions, options);
+    this.renderFriends(body);
     const detail = body.createDiv({ cls: "doms-range-zone" });
     const zones = { counts, detail };
     this.showRange(zones, selector, this.range);
@@ -207,6 +211,14 @@ export class StatsTab extends DomsTab {
         },
       }),
     );
+  }
+
+  /** Nothing at all unless Friends is on. */
+  private renderFriends(body: HTMLElement): void {
+    const { plugin } = this.context;
+    addFriendsCard(this, body, plugin, (route) => {
+      void plugin.openFriends(route);
+    });
   }
 
   /**

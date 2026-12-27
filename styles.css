@@ -3630,6 +3630,8 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   --doms-icon-nav: 24px;
   /* Sits inside a row, next to text half its size. */
   --doms-icon-row: 20px;
+  /* Says something by itself: the mark on a quote, what a highlight is for. */
+  --doms-icon-picture: 34px;
   --doms-icon-stroke: 2px;
 }
 
@@ -3644,6 +3646,11 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 .doms-view .doms-icon.doms-icon-nav {
   width: var(--doms-icon-nav);
   height: var(--doms-icon-nav);
+}
+
+.doms-view .doms-icon.doms-icon-picture {
+  width: var(--doms-icon-picture);
+  height: var(--doms-icon-picture);
 }
 
 /* setIcon's svg carries Obsidian's size, which differs by device. */
@@ -3674,8 +3681,8 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 /* --- back ----------------------------------------------------------------- */
 
 /* The arrow, not its invisible tap area, lines up with the cards underneath.
-   The right margin is the header's gap, so the title starts where the tap area
-   ends instead of a further 8px along. */
+   The right margin takes back most of the header's gap. What is left keeps the
+   title 16px from the arrow, and off the ring round it when it has focus. */
 .doms-view .doms-sheet-back {
   flex: 0 0 auto;
   margin-left: calc((var(--doms-icon-nav) - var(--doms-touch)) / 2);
@@ -3718,3 +3725,1898 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   justify-content: space-between;
 }
 
+/* =========================================================================
+   Friends
+
+   The page behind the Stats tab, its card on Stats, the switch on the logging
+   sheets, and the window that asks "which one?". All of it is inert until
+   Friends is turned on: none of these classes exist in the page before that.
+   ========================================================================= */
+
+/* --- the page ------------------------------------------------------------ */
+
+.doms-view .doms-friends-place {
+  display: contents;
+}
+
+.doms-view .doms-friends,
+.doms-view .doms-friends-place {
+  /* No single word left alone on a last line. */
+  text-wrap: pretty;
+}
+
+.doms-view .doms-friends,
+.doms-view .doms-friends-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+  min-width: 0;
+}
+
+/* Places kept for something that may never be needed, such as a problem. */
+.doms-view .doms-friends-screen > div:empty,
+.doms-view .doms-friends-list > div:empty {
+  display: none;
+}
+
+/* A line of text is still a line of text on a wide screen. */
+.doms-view .doms-friends-screen {
+  width: 100%;
+  max-width: 640px;
+}
+
+.doms-view .doms-friends-screen.doms-friends-home {
+  max-width: none;
+  container-type: inline-size;
+}
+
+/* A little more room between the arrow and the words than on a workout, whose
+   titles are longer. */
+.doms-view .doms-friends .doms-sheet-back {
+  margin-right: -2px;
+}
+
+.doms-view .doms-friends-title:focus {
+  outline: none;
+}
+
+/* On the feed itself the heading is only when it was last brought up to date. */
+.doms-view .doms-friends-updated {
+  color: var(--doms-muted);
+  /* Between three controls, so there is only so much room for it. */
+  font-size: var(--font-ui-small);
+  font-size: min(var(--font-ui-small), 5cqi);
+}
+
+.doms-view .doms-friends-text {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+
+/* Taller to a finger than to the eye, and no taller a line for it. */
+.doms-view .doms-friends-text a {
+  display: inline-block;
+  min-width: var(--doms-touch);
+  margin-block: -24px -8px;
+  padding-block: 24px 8px;
+  color: var(--doms-accent-text);
+}
+
+/* Buttons that are a picture or a word, with no box drawn round them. How big
+   the ones with an icon are is decided in "Icons on controls". */
+.doms-view .doms-friends-control,
+.doms-view .doms-post-control,
+.doms-view .doms-emoji-more,
+.doms-view .doms-post-author,
+.doms-view .doms-post-open,
+.doms-view .doms-text-button,
+.doms-view .doms-reaction,
+.doms-view .doms-emoji-choice {
+  border: 0;
+  border-radius: var(--doms-radius);
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--doms-accent-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.doms-view .doms-post-author,
+.doms-view .doms-post-open,
+.doms-view .doms-text-button,
+.doms-view .doms-reaction,
+.doms-view .doms-emoji-choice {
+  height: auto;
+}
+
+.doms-view .doms-text-button {
+  flex: 0 0 auto;
+  min-width: var(--doms-touch);
+  min-height: var(--doms-touch);
+  padding: 0 4px;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.doms-view .doms-text-button.is-hidden {
+  visibility: hidden;
+}
+
+.doms-view .doms-friends-me {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--doms-touch);
+  min-height: var(--doms-touch);
+  padding: 0;
+}
+
+.doms-view .doms-friends-home.is-blocked .doms-friends-control {
+  visibility: hidden;
+}
+
+.doms-view .doms-friends button.is-busy {
+  opacity: 0.6;
+}
+
+/* Not on the filled ones, where a ring inside would be the colour it is on. They
+   have theirs outside, like everywhere else. */
+.doms-view
+  .doms-friends
+  button:not(.doms-button, .doms-range-option):focus-visible,
+.doms-view .doms-friends-text a:focus-visible,
+.doms-view .doms-friends-card:focus-visible,
+.doms-view .doms-toggle-row:focus-visible,
+.doms-view .doms-crop-canvas:focus-visible {
+  outline: 2px solid var(--doms-accent);
+  outline-offset: -2px;
+}
+
+.doms-view .doms-friends .doms-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: auto;
+  font-size: var(--font-ui-small);
+  white-space: normal;
+}
+
+.doms-view .doms-button-danger {
+  color: var(--doms-error-text);
+}
+
+.doms-view .doms-row {
+  display: flex;
+  gap: 8px;
+}
+
+.doms-view .doms-row > .doms-button {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+@media (hover: hover) {
+  .doms-view .doms-post-author:hover,
+  .doms-view .doms-post-open:hover,
+  .doms-view .doms-friends-control:hover,
+  .doms-view .doms-post-control:hover,
+  .doms-view .doms-friends-row:hover {
+    background-color: var(--doms-hover);
+  }
+}
+
+/* --- people -------------------------------------------------------------- */
+
+.doms-view .doms-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  /* Their own colour, faint, under letters in the same colour. Over a solid one,
+     because in a row of faces the next one is underneath. */
+  background-color: var(--doms-bg);
+  background-image: linear-gradient(rgba(var(--doms-tint), 0.22), rgba(var(--doms-tint), 0.22));
+  color: rgb(var(--doms-tint));
+  font-size: 16px;
+  font-weight: var(--font-semibold);
+  line-height: 1;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.doms-view .doms-avatar-0 { --doms-tint: var(--color-red-rgb); }
+.doms-view .doms-avatar-1 { --doms-tint: var(--color-orange-rgb); }
+.doms-view .doms-avatar-2 { --doms-tint: var(--color-yellow-rgb); }
+.doms-view .doms-avatar-3 { --doms-tint: var(--color-green-rgb); }
+.doms-view .doms-avatar-4 { --doms-tint: var(--color-cyan-rgb); }
+.doms-view .doms-avatar-5 { --doms-tint: var(--color-blue-rgb); }
+.doms-view .doms-avatar-6 { --doms-tint: var(--color-purple-rgb); }
+.doms-view .doms-avatar-7 { --doms-tint: var(--color-pink-rgb); }
+
+.doms-view .doms-avatar img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+
+.doms-view .doms-avatar-large {
+  width: 88px;
+  height: 88px;
+  font-size: 32px;
+}
+
+.doms-view .doms-avatar-small,
+.doms-view .doms-friends-me .doms-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.doms-view .doms-faces {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.doms-view .doms-faces .doms-avatar {
+  width: 36px;
+  height: 36px;
+  box-shadow: 0 0 0 2px var(--doms-bg);
+  font-size: 13px;
+}
+
+.doms-view .doms-faces .doms-avatar + .doms-avatar {
+  margin-left: -10px;
+}
+
+.doms-view .doms-person-name {
+  display: inline-flex;
+  /* The end of the ID goes underneath before a name is broken to fit beside it. */
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--doms-text);
+  font-weight: var(--font-semibold);
+  text-align: start;
+}
+
+.doms-view .doms-person-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.doms-view .doms-person-tag {
+  flex: 0 0 auto;
+  color: var(--doms-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+}
+
+/* One line that goes somewhere: requests, a friend, "Share a quote", the card. */
+.doms-view .doms-friends-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 60px;
+  padding: 8px var(--doms-gap) 8px var(--doms-pad);
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+  box-shadow: none;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.doms-view .doms-friends-row > .doms-icon {
+  color: var(--doms-muted);
+}
+
+.doms-view .doms-friends-row-text {
+  flex: 1 1 0;
+  min-width: 0;
+  font-weight: var(--font-semibold);
+}
+
+/* A second, quieter line under the first. */
+.doms-view .doms-friends-row-text > span:not(.doms-person-name) {
+  display: block;
+}
+
+.doms-view .doms-friends-row-note {
+  margin-top: 2px;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+}
+
+.doms-view .doms-requests-row {
+  border-color: var(--doms-accent);
+}
+
+.doms-view .doms-share-quote {
+  min-height: 52px;
+}
+
+.doms-view .doms-share-quote > .doms-icon {
+  color: var(--doms-accent);
+}
+
+.doms-view .doms-share-quote .doms-friends-row-text {
+  color: var(--doms-muted);
+  font-weight: var(--font-normal);
+}
+
+.doms-view .doms-friend-stats .doms-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.doms-view .doms-friend-stats .doms-metric {
+  padding: 12px;
+}
+
+.doms-view .doms-friend-streak {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--doms-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.doms-view .doms-friend-streak .doms-icon {
+  color: var(--doms-accent);
+}
+
+.doms-view .doms-friends-row-action {
+  flex: 0 0 auto;
+  color: var(--doms-error-text);
+}
+
+/* Beside a feed, or in a sidebar. A name and a streak on one line left the name
+   so little that "Rivers" lost its s. */
+.doms-view .doms-friends-list {
+  container-type: inline-size;
+  /* The size the rows are written in, so that asking in em follows it. */
+  font-size: var(--font-ui-small);
+}
+
+@container (max-width: 21.5em) {
+  .doms-view .doms-friends-list .doms-friends-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 2px 12px;
+  }
+
+  .doms-view .doms-friends-list .doms-friends-row > .doms-avatar,
+  .doms-view .doms-friends-list .doms-friends-row > .doms-icon {
+    grid-row: 1 / span 2;
+  }
+
+  .doms-view .doms-friends-list .doms-friends-row > .doms-avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .doms-view .doms-friends-list .doms-person-text {
+    font-size: min(1em, 8.4cqi);
+  }
+
+  .doms-view .doms-friends-list .doms-friend-streak {
+    grid-row: 2;
+    grid-column: 2;
+    font-size: var(--font-ui-smaller);
+  }
+
+  .doms-view .doms-friends-list .doms-friends-row > .doms-icon {
+    grid-column: 3;
+  }
+
+  .doms-view .doms-friends-list .doms-friends-row-action {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    font-size: var(--font-ui-smaller);
+  }
+}
+
+/* Something to know about somebody, and a button to say that you do. */
+.doms-view .doms-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px var(--doms-pad);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+}
+
+.doms-view .doms-notice-words {
+  flex: 1 1 8em;
+  min-width: 0;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.doms-view .doms-notice-name {
+  font-weight: var(--font-semibold);
+}
+
+.doms-view .doms-notice .doms-button {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  width: auto;
+}
+
+.doms-view .doms-lookalike {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+}
+
+.doms-view .doms-lookalike .doms-icon {
+  color: var(--doms-warn);
+}
+
+/* --- the card on Stats --------------------------------------------------- */
+
+.doms-view .doms-friends-card-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The largest text on a small phone: one face, and names keep their letters. */
+.doms-view .doms-friends-card {
+  container-type: inline-size;
+}
+
+@container (max-width: 17em) {
+  .doms-view .doms-friends-card .doms-avatar + .doms-avatar {
+    display: none;
+  }
+
+  .doms-view .doms-friends-card .doms-friends-card-title {
+    font-size: 8cqi;
+  }
+}
+
+/* A little wider, a number beside the name still leaves it too little: one face
+   and no arrow then. */
+@container (max-width: 21em) {
+  .doms-view .doms-friends-card:has(.doms-friends-new) .doms-avatar + .doms-avatar,
+  .doms-view .doms-friends-card .doms-friends-new + .doms-icon {
+    display: none;
+  }
+}
+
+.doms-view .doms-friends-card-title {
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.doms-view .doms-friends-card-line {
+  color: var(--doms-muted);
+  overflow-wrap: anywhere;
+}
+
+.doms-view .doms-friends-new {
+  flex: 0 0 auto;
+  min-width: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background-color: var(--doms-accent);
+  color: var(--doms-accent-on);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+  text-align: center;
+}
+
+/* --- feed and friends ----------------------------------------------------- */
+
+.doms-view .doms-friends-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+}
+
+.doms-view .doms-feed,
+.doms-view .doms-feed-day,
+.doms-view .doms-friends-list,
+.doms-view .doms-skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+  min-width: 0;
+}
+
+.doms-view .doms-friends-panes[data-pane="feed"] .doms-friends-list,
+.doms-view .doms-friends-panes[data-pane="friends"] .doms-feed {
+  display: none;
+}
+
+/* Room for both, so nothing has to be switched between. */
+@container (min-width: 820px) {
+  .doms-view .doms-friends-panes {
+    display: grid;
+    grid-template-columns: minmax(0, 640px) minmax(260px, 1fr);
+    align-items: start;
+    gap: calc(var(--doms-gap) * 2);
+  }
+
+  .doms-view .doms-friends-panes[data-pane] .doms-feed,
+  .doms-view .doms-friends-panes[data-pane] .doms-friends-list {
+    display: flex;
+  }
+
+  .doms-view .doms-friends-switch {
+    display: none;
+  }
+
+  .doms-view .doms-friends-body > .doms-problem,
+  .doms-view .doms-friends-body > .doms-requests-row,
+  .doms-view .doms-friends-body > .doms-id-card,
+  .doms-view .doms-friends-body > .doms-skeletons,
+  .doms-view .doms-friends-body > .doms-button {
+    max-width: 640px;
+  }
+}
+
+.doms-view .doms-feed-date {
+  margin: 8px 0 -4px;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+}
+
+/* --- a post -------------------------------------------------------------- */
+
+.doms-view .doms-post {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: var(--doms-pad);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+}
+
+.doms-view .doms-post-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.doms-view .doms-post-author {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: var(--doms-touch);
+  padding: 0;
+  color: var(--doms-text);
+  text-align: start;
+  white-space: normal;
+}
+
+div.doms-post-author {
+  cursor: default;
+}
+
+.doms-view .doms-post-who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.doms-view .doms-post-line {
+  font-size: var(--font-ui-medium);
+  line-height: 1.3;
+}
+
+.doms-view .doms-post-said {
+  margin-inline-start: 5px;
+  color: var(--doms-muted);
+  font-weight: var(--font-normal);
+}
+
+.doms-view .doms-post-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+}
+
+.doms-view .doms-post-new {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background-color: var(--doms-accent);
+}
+
+.doms-view .doms-post-body {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+  line-height: 1.4;
+  text-align: start;
+  white-space: normal;
+}
+
+.doms-view .doms-post-open {
+  min-height: var(--doms-touch);
+}
+
+.doms-view .doms-post-title {
+  color: var(--doms-text);
+  font-size: 1.6em;
+  font-weight: var(--font-bold);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.doms-view .doms-post-hit {
+  margin-top: 6px;
+  color: var(--doms-muted);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* A word that runs right to left still starts where the others in its column do. */
+.doms-view .doms-post-part,
+.doms-view .doms-post-fact-label {
+  text-align: left;
+}
+
+.mod-rtl .doms-view .doms-post-part,
+.mod-rtl .doms-view .doms-post-fact-label {
+  text-align: right;
+}
+
+/* Somebody's own word for an activity can be the label over a number. */
+.doms-view .doms-post-fact {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.doms-view .doms-post-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin-top: 14px;
+}
+
+.doms-view .doms-post-fact-label {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.doms-view .doms-post-fact-value {
+  color: var(--doms-text);
+  font-size: 1.45em;
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.doms-view .doms-post-note {
+  color: var(--doms-muted);
+}
+
+.doms-view .doms-post[data-kind="removed"] {
+  display: block;
+  padding: 10px var(--doms-pad);
+  background-color: transparent;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-post[data-kind="removed"] .doms-person-name {
+  margin-inline-end: 5px;
+  color: var(--doms-muted);
+}
+
+/* Something worth celebrating, once per card. */
+.doms-view .doms-post-strip {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  overflow: hidden;
+  border-radius: var(--doms-radius);
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.doms-view .doms-post-strip::before,
+.doms-view .doms-post-streak::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--doms-accent);
+  opacity: 0.16;
+}
+
+.doms-view .doms-post-strip-icon {
+  color: var(--doms-accent);
+}
+
+/* --- streaks -------------------------------------------------------------- */
+
+.doms-view .doms-dial {
+  position: relative;
+  flex: 0 0 auto;
+  width: 112px;
+  height: 112px;
+}
+
+.doms-view .doms-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.doms-view .doms-ring-week {
+  stroke: var(--doms-muted);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.3;
+}
+
+.doms-view .doms-ring-week.is-lit {
+  stroke: var(--doms-accent);
+  stroke-width: 4;
+  opacity: 1;
+}
+
+.doms-view .doms-dial-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--doms-text);
+  font-size: 36px;
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.doms-view .doms-dial-small {
+  width: 48px;
+  height: 48px;
+}
+
+.doms-view .doms-dial-small .doms-dial-value {
+  font-size: 15px;
+}
+
+.doms-view .doms-post-streak {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  /* Under the ring, where there is no room beside it for the longest word. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: var(--doms-pad);
+  overflow: hidden;
+}
+
+.doms-view .doms-post-streak-text {
+  flex: 1 1 auto;
+  width: min-content;
+  overflow-wrap: normal;
+}
+
+.doms-view .doms-post-streak-text .doms-post-title {
+  overflow-wrap: inherit;
+}
+
+.doms-view .doms-post-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--doms-accent);
+}
+
+/* A year is the one that gets the whole colour. */
+.doms-view .doms-post-streak.is-year::before {
+  opacity: 1;
+}
+
+.doms-view .doms-post-streak.is-year .doms-post-title,
+.doms-view .doms-post-streak.is-year .doms-dial-value,
+.doms-view .doms-post-streak.is-year .doms-post-marks {
+  color: var(--doms-accent-on);
+}
+
+.doms-view .doms-post-streak.is-year .doms-ring-week.is-lit {
+  stroke: var(--doms-accent-on);
+}
+
+/* --- what was done, on the post's own page --------------------------------- */
+
+.doms-view .doms-post-bars {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 18px;
+}
+
+.doms-view .doms-post-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background-color: var(--doms-border);
+}
+
+.doms-view .doms-post-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background-color: var(--doms-accent);
+}
+
+.doms-view .doms-post-part {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.doms-view .doms-post-sets {
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.doms-view .doms-post-table,
+.doms-view .doms-post-lifts {
+  margin-top: 14px;
+}
+
+.doms-view .doms-post-row,
+.doms-view .doms-post-lift {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 2px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--doms-border);
+}
+
+.doms-view .doms-post-lift-sets {
+  grid-column: 1 / -1;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.doms-view .doms-post-region {
+  margin-top: 18px;
+}
+
+.doms-view .doms-post-region-head {
+  padding: 0 0 6px;
+  border-top: 0;
+  color: var(--doms-accent-text);
+  font-weight: var(--font-semibold);
+}
+
+.doms-view .doms-post-region .doms-post-table {
+  margin-top: 0;
+}
+
+/* --- quotes ---------------------------------------------------------------- */
+
+.doms-view .doms-quote-panel {
+  margin: 0;
+  padding: 18px;
+  border-radius: 14px;
+  /* The darkest surface each theme has. */
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.theme-light .doms-view .doms-quote-panel {
+  background-color: var(--text-normal);
+  color: var(--background-primary);
+}
+
+.doms-view .doms-quote-mark {
+  margin-bottom: 8px;
+  color: var(--doms-accent);
+  /* The set only has a closing one. */
+  transform: rotate(180deg);
+}
+
+/* Solid, where every other icon is a line. */
+.doms-view .doms-quote-mark path {
+  fill: currentcolor;
+}
+
+.doms-view .doms-quote-text {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font-size: var(--font-ui-large);
+  font-style: normal;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.doms-view .doms-quote-by {
+  margin-top: 12px;
+  color: inherit;
+  font-size: var(--font-ui-small);
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+
+/* --- reactions ------------------------------------------------------------- */
+
+/* Each phone's own emoji, whatever font the theme uses for words. */
+.doms-view .doms-emoji {
+  font-family: "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+
+.doms-view .doms-post-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 -8px;
+}
+
+.doms-view .doms-post-reactions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  /* The first emoji, not its tap area, lines up with the text above it. */
+  margin-inline-start: -10px;
+}
+
+.doms-view .doms-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: var(--doms-touch);
+  min-height: var(--doms-touch);
+  padding: 0 10px;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.doms-view .doms-reaction .doms-emoji {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.doms-view .doms-reaction.is-mine {
+  color: var(--doms-accent-text);
+  font-weight: var(--font-bold);
+}
+
+.doms-view .doms-post-control {
+  color: var(--doms-muted);
+}
+
+.doms-view .doms-post-replies {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: var(--doms-touch);
+  min-height: var(--doms-touch);
+  padding: 0;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.doms-view .doms-reaction-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+}
+
+.doms-view .doms-emoji-more {
+  flex: 1 1 0;
+}
+
+.doms-view .doms-emoji-choice {
+  flex: 1 1 0;
+  min-width: var(--doms-touch);
+  min-height: 48px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+/* --- one post and its replies ----------------------------------------------- */
+
+.doms-view .doms-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doms-view .doms-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+}
+
+.doms-view .doms-reply-main {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.doms-view .doms-reply-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-reply-text {
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.doms-view .doms-reply-text.is-emoji {
+  font-size: 34px;
+  line-height: 1.25;
+}
+
+.doms-view .doms-reply[data-state="sending"] {
+  opacity: 0.6;
+}
+
+.doms-view .doms-reply[data-state="failed"] .doms-post-when {
+  color: var(--doms-error-text);
+}
+
+.doms-view .doms-reply .doms-post-control {
+  margin-top: -6px;
+}
+
+.doms-view .doms-replies-closed {
+  padding: 12px 0;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+  text-align: center;
+}
+
+/* Stuck to the bottom of what can be seen. On a phone that is above Obsidian's
+   floating bar until the keyboard is up, which hides the bar, and then above
+   the keyboard. */
+.doms-view .doms-reply-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+}
+
+.doms-view .doms-reply-foot.is-closed {
+  position: static;
+}
+
+
+/* The box leaves room for the bar itself, so the page under it does not have to. */
+.is-phone .doms-view .doms-panelhost:has(.doms-reply-box) {
+  padding-bottom: 0;
+}
+
+/* Clear of Obsidian's own buttons. A keyboard covers them, and they need no room. */
+.is-phone:is(.is-floating-nav, .auto-full-screen) .doms-view .doms-reply-box {
+  padding-bottom: calc(12px + var(--doms-nav));
+}
+
+.is-phone .doms-view .doms-reply-box.is-lifted {
+  padding-bottom: 10px;
+}
+
+/* Whatever has the keyboard's focus stops short of the box, not under it. */
+.doms-view .doms-content:has(.doms-reply-box) {
+  scroll-padding-bottom: 96px;
+}
+
+.is-phone:is(.is-floating-nav, .auto-full-screen)
+  .doms-view
+  .doms-content:has(.doms-reply-box) {
+  scroll-padding-bottom: calc(96px + var(--doms-nav));
+}
+
+.doms-view .doms-reply-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 calc(var(--doms-pad) * -1);
+  padding: 10px var(--doms-pad);
+  border-top: 1px solid var(--doms-border);
+  background-color: var(--background-primary);
+  transform: translateY(calc(var(--doms-keyboard, 0px) * -1));
+}
+
+/* A phone on its side has no room for a box that stays: with Obsidian's own bars
+   it covered the post. It waits at the end of the replies instead, and the page
+   leaves the room for the bars as it does everywhere else. */
+@media (max-height: 430px) and (min-width: 560px) {
+  .doms-view .doms-reply-foot {
+    position: static;
+    margin-top: var(--doms-gap);
+  }
+
+  .is-phone .doms-view .doms-panelhost:has(.doms-reply-box) {
+    padding-bottom: calc(
+      var(--doms-bottom-clearance) + env(safe-area-inset-bottom)
+    );
+  }
+
+  .is-phone:is(.is-floating-nav, .auto-full-screen)
+    .doms-view
+    .doms-panelhost:has(.doms-reply-box) {
+    padding-bottom: calc(16px + var(--doms-nav));
+  }
+
+  .is-phone:is(.is-phone, .is-floating-nav) .doms-view .doms-reply-box {
+    padding-bottom: 10px;
+  }
+}
+
+.doms-view .doms-reply-box > div:empty {
+  display: none;
+}
+
+.doms-view .doms-reply-note {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.doms-view .doms-reply-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.doms-view .doms-message {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.doms-view .doms-message-input {
+  display: block;
+  max-height: 132px;
+  padding: 10px 12px;
+  line-height: 1.4;
+  resize: none;
+}
+
+.doms-view .doms-message-count {
+  position: absolute;
+  right: 10px;
+  bottom: 4px;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.doms-view .doms-message-count:empty {
+  display: none;
+}
+
+.doms-view .doms-reply-send {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 50%;
+  background-color: var(--doms-accent);
+  box-shadow: none;
+  color: var(--doms-accent-on);
+  cursor: pointer;
+}
+
+.doms-view .doms-reply-send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* --- fields ----------------------------------------------------------------- */
+
+.doms-view .doms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.doms-view .doms-field-label {
+  margin: 0;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium);
+}
+
+.doms-view .doms-field-hint {
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-field-hint:empty {
+  display: none;
+}
+
+.doms-view .doms-field-hint.is-problem,
+.doms-view .doms-message-count.is-problem {
+  color: var(--doms-error-text);
+}
+
+/* 16px or iPhones zoom the page in when it gets focus. */
+.doms-view .doms-friends .doms-input {
+  height: auto;
+  font-size: max(16px, var(--font-ui-medium));
+}
+
+.doms-view .doms-field-code {
+  container-type: inline-size;
+}
+
+.doms-view .doms-input-code {
+  font-family: var(--font-monospace);
+  letter-spacing: 0.02em;
+}
+
+/* A whole ID on one line, in a sidebar and at the largest text size. */
+.doms-view .doms-friends .doms-field-code .doms-input-code {
+  padding-inline: 10px;
+  font-size: max(16px, var(--font-ui-medium));
+  font-size: min(max(16px, var(--font-ui-medium)), 7.2cqi);
+  letter-spacing: 0;
+}
+
+/* A recovery code takes two lines, and needs room above and below them. */
+.doms-view .doms-friends textarea.doms-input-code {
+  padding-block: 10px;
+  line-height: 1.4;
+  resize: none;
+}
+
+/* A hint has one line. The largest text would run it off the end of a phone. */
+.doms-view .doms-friends .doms-input::placeholder {
+  font-size: min(1em, 6.5vw);
+}
+
+.doms-view .doms-friends .doms-field-code .doms-input::placeholder {
+  font-size: 1em;
+}
+
+.doms-view .doms-name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doms-view .doms-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: var(--doms-touch);
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.doms-view .doms-toggle-track {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 14px;
+  background-color: var(--background-modifier-border-hover);
+}
+
+.doms-view .doms-toggle-knob {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: var(--background-primary);
+}
+
+.doms-view .doms-toggle-row.is-on .doms-toggle-track {
+  background-color: var(--doms-accent);
+}
+
+.doms-view .doms-toggle-row.is-on .doms-toggle-knob {
+  transform: translateX(18px);
+  background-color: var(--doms-accent-on);
+}
+
+/* --- your ID and recovery code ------------------------------------------------ */
+
+.doms-view .doms-id-card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--doms-pad);
+  border: 1px solid var(--doms-border);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+}
+
+.doms-view .doms-id-code {
+  display: flex;
+  justify-content: space-between;
+  max-width: 420px;
+  color: var(--doms-text);
+  font-family: var(--font-monospace);
+  /* As big as fits on one line of the card. */
+  font-size: 18px;
+  font-size: clamp(14px, 8.4cqi, 30px);
+  font-weight: var(--font-semibold);
+  line-height: 1.2;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.doms-view .doms-id-dash {
+  color: var(--doms-muted);
+  font-weight: var(--font-normal);
+}
+
+.doms-view .doms-recovery {
+  display: grid;
+  /* Four in a row, or fewer where it is narrow: a group is copied by eye, so it stays whole. */
+  grid-template-columns: repeat(auto-fit, minmax(max(4.6ch, 22%), 1fr));
+  gap: 12px 6px;
+  padding: 18px 12px;
+  border: 1px solid var(--doms-accent);
+  border-radius: var(--doms-radius);
+  color: var(--doms-text);
+  font-family: var(--font-monospace);
+  font-size: 20px;
+  font-weight: var(--font-semibold);
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.doms-view .doms-sent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--doms-success);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.doms-view .doms-sent:empty {
+  display: none;
+}
+
+/* --- turning it on -------------------------------------------------------------- */
+
+/* Joining is a hello, so its words are as big as what you came for. */
+.doms-view .doms-join-line {
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+  line-height: 1.5;
+}
+
+/* Closer together, so that the button is in sight on the smallest phone. */
+.doms-view .doms-join {
+  gap: 10px;
+}
+
+.doms-view .doms-join .doms-avatar-large {
+  width: 68px;
+  height: 68px;
+  font-size: 26px;
+}
+
+.doms-view .doms-join > .doms-text-button {
+  align-self: flex-start;
+  margin: -6px 0 -4px -4px;
+}
+
+.doms-view .doms-join-key {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.doms-view .doms-join-key:empty {
+  display: none;
+}
+
+.doms-view .doms-shared-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 18px var(--doms-pad);
+}
+
+.doms-view .doms-shared-title {
+  margin: 0 0 8px;
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+}
+
+.doms-view .doms-shared-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doms-view .doms-shared-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-shared-item .doms-icon {
+  color: var(--doms-success);
+}
+
+.doms-view .doms-shared-no .doms-icon {
+  color: var(--doms-muted);
+}
+
+.doms-view .doms-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doms-view .doms-preview:empty {
+  display: none;
+}
+
+/* --- pictures ------------------------------------------------------------------- */
+
+.doms-view .doms-picture-input {
+  display: none;
+}
+
+.doms-view .doms-picture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+}
+
+.doms-view .doms-picture-row,
+.doms-view .doms-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--doms-pad);
+}
+
+.doms-view .doms-picture-row .doms-button {
+  flex: 1 1 0;
+}
+
+.doms-view .doms-profile-name {
+  font-size: 1.5em;
+}
+
+.doms-view .doms-crop {
+  align-self: center;
+  width: min(240px, 100%);
+}
+
+.doms-view .doms-crop-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.doms-view .doms-crop-zoom {
+  align-self: center;
+  width: min(240px, 100%);
+  height: var(--doms-touch);
+}
+
+/* As wide as its longest word before it goes under the picture. */
+.doms-view .doms-profile-words {
+  flex: 1 1 auto;
+  width: min-content;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.doms-view .doms-profile-words .doms-person-text {
+  overflow-wrap: break-word;
+}
+
+.doms-view .doms-devices .doms-post-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  color: var(--doms-text);
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-devices .doms-field-label {
+  margin-bottom: 8px;
+}
+
+.doms-view .doms-device-used {
+  color: var(--doms-muted);
+}
+
+/* --- bringing an account back ---------------------------------------------- */
+
+.doms-view .doms-restore-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.doms-view .doms-restore-steps:empty {
+  display: none;
+}
+
+.doms-view .doms-restore-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-restore-step[data-state="done"] .doms-icon {
+  color: var(--doms-success);
+}
+
+.doms-view .doms-restore-step[data-state="now"] {
+  color: var(--doms-text);
+  font-weight: var(--font-semibold);
+}
+
+.doms-view .doms-restore-step[data-state="later"] .doms-icon {
+  visibility: hidden;
+}
+
+/* --- requests --------------------------------------------------------------------- */
+
+.doms-view .doms-requests {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+}
+
+/* The number that says who somebody is, in fives to be read out. */
+.doms-view .doms-number:empty {
+  display: none;
+}
+
+.doms-view .doms-number-groups {
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  justify-content: center;
+  gap: 6px 2ch;
+  color: var(--doms-text);
+  font-family: var(--font-monospace);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.doms-view .doms-number-means {
+  margin-top: 10px;
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+  line-height: 1.45;
+}
+
+/* What is about all of them. */
+.doms-view .doms-requests-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+}
+
+.doms-view .doms-request {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--doms-pad);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+}
+
+.doms-view .doms-request > div:empty {
+  display: none;
+}
+
+.doms-view .doms-request-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.doms-view .doms-request-who .doms-person-name {
+  flex: 1 1 auto;
+  width: min-content;
+}
+
+.doms-view .doms-request-who .doms-person-text {
+  overflow-wrap: break-word;
+}
+
+.doms-view .doms-request-id {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--doms-text);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+}
+
+.doms-view .doms-request-state {
+  flex: 0 0 auto;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* --- problems ----------------------------------------------------------------------- */
+
+.doms-view .doms-problem {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 14px var(--doms-pad);
+  border-radius: var(--doms-radius);
+  background-color: var(--doms-bg);
+}
+
+.doms-view .doms-problem-icon {
+  color: var(--doms-warn);
+}
+
+.doms-view .doms-problem-title {
+  color: var(--doms-text);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  line-height: 20px;
+}
+
+.doms-view .doms-problem-detail {
+  margin-top: 4px;
+  color: var(--doms-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+}
+
+.doms-view .doms-problem-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.doms-view .doms-problem-actions .doms-button {
+  flex: 0 1 auto;
+  width: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A page of its own, for when there is nothing else to show. */
+.doms-view .doms-problem-large {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 36px var(--doms-pad);
+  text-align: center;
+}
+
+.doms-view .doms-problem-large .doms-problem-actions {
+  justify-content: center;
+}
+
+/* --- waiting for the first load --------------------------------------------------------- */
+
+.doms-view .doms-skeleton {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: 14px 12px;
+}
+
+.doms-view .doms-skeleton > span {
+  border-radius: 6px;
+  background-color: var(--doms-border);
+}
+
+.doms-view .doms-skeleton .doms-skeleton-face {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.doms-view .doms-skeleton .doms-skeleton-line {
+  width: 45%;
+  height: 14px;
+}
+
+.doms-view .doms-skeleton .doms-skeleton-block {
+  grid-column: 1 / -1;
+  height: 64px;
+}
+
+@keyframes doms-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes doms-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .doms-view .doms-skeleton {
+    animation: doms-breathe 1.6s ease-in-out infinite;
+  }
+
+  .doms-view .doms-friends-control.is-updating .doms-icon {
+    animation: doms-turn 900ms linear infinite;
+  }
+
+  .doms-view .doms-toggle-knob {
+    transition: transform 120ms ease;
+  }
+}
+
+/* --- the window that asks which one ------------------------------------------------------- */
+
+.doms-ask {
+  --doms-error-text: var(--text-error);
+  text-wrap: pretty;
+}
+
+@supports (color: color-mix(in srgb, red, red)) {
+  .doms-ask {
+    --doms-error-text: color-mix(
+      in srgb,
+      var(--text-error) 75%,
+      var(--text-normal)
+    );
+  }
+}
+
+/* Obsidian gives a title one line on a phone and cuts the rest off. This one is
+   the question being asked. */
+.doms-ask .modal-title {
+  white-space: normal;
+}
+
+.doms-ask p {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+
+.doms-ask .doms-ask-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.doms-ask .doms-ask-choices .doms-button {
+  display: block;
+  height: auto;
+  min-height: 48px;
+  padding: 10px var(--doms-pad);
+  box-shadow: none;
+  text-align: center;
+  white-space: normal;
+}
+
+.doms-ask .doms-ask-label {
+  font-weight: var(--font-semibold);
+}
+
+.doms-ask .doms-button-danger,
+.doms-ask .mod-warning .doms-ask-label {
+  color: var(--doms-error-text);
+}
+
+.doms-ask .doms-ask-detail {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+}
+
+/* --- in the "Need motivation?" window -------------------------------------------------------- */
+
+.doms-motivation .doms-motivation-more {
+  margin-top: calc(var(--doms-gap) - var(--doms-pad) * 1.5);
+}
+
+.doms-motivation .doms-motivation-more .doms-motivation-share {
+  color: var(--doms-text);
+}

@@ -179,7 +179,7 @@ async function removeLegacyNotes(app: App, root: string): Promise<number> {
   return removed;
 }
 
-async function ensureFolder(app: App, path: string): Promise<void> {
+export async function ensureFolder(app: App, path: string): Promise<void> {
   let current = "";
   for (const part of normalizePath(path).split("/")) {
     current = current ? `${current}/${part}` : part;
