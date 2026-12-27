@@ -2,7 +2,9 @@ import { debounce, Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { DOMS_DISPLAY_NAME, DOMS_ICON, VIEW_TYPE_DOMS } from "./constants";
 import { formatIsoDate, today, weekKeyFor } from "./data/dates";
 import { DomsData } from "./data/doms-data";
+import { plainError } from "./data/errors";
 import { readOwnListsFrom } from "./data/own";
+import { normalizeRoot } from "./data/paths";
 import {
   draftKey,
   isWorthKeeping,
@@ -113,6 +115,23 @@ export default class DomsPlugin extends Plugin {
     this.addSettingTab(new DomsSettingTab(this.app, this));
 
     this.watchClockAndFile();
+    this.followRootFolder();
+  }
+
+  /**
+   * Renaming or moving the training folder in Obsidian moves the setting with it.
+   * Without this every workout vanished from every screen, without a word, and
+   * the next one started an empty folder under the old name.
+   */
+  private followRootFolder(): void {
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        const root = normalizeRoot(this.settings.rootFolder);
+        if (root !== oldPath && !root.startsWith(`${oldPath}/`)) return;
+        this.settings.rootFolder = file.path + root.slice(oldPath.length);
+        void this.saveSettings();
+      }),
+    );
   }
 
   /** Obsidian saw data.json change without us: another device, through sync. */
@@ -218,13 +237,15 @@ export default class DomsPlugin extends Plugin {
 
   /** Surfaces a failed write instead of leaving it in the console. */
   reportError(error: unknown): void {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = plainError(error);
     console.error("D.O.M.S:", error);
     new Notice(message.startsWith("D.O.M.S") ? message : `D.O.M.S: ${message}`);
   }
 
   async loadSettings(): Promise<void> {
     const raw: unknown = await this.loadData();
+    // Obsidian answers null for no file and undefined for one it cannot read.
+    if (raw === undefined) await this.keepUnreadable();
     // Read twice, on purpose. Settings are changed in place, and a base that
     // changed along with them would make every change look like none.
     this.saved = readStored(raw);
@@ -234,6 +255,26 @@ export default class DomsPlugin extends Plugin {
     // Swept on load, so an abandoned draft costs nothing and never needs its own
     // write to clear.
     this.drafts = sweepDrafts(stored?.drafts ?? {});
+  }
+
+  /**
+   * A settings file that was cut short, or edited into something that is not
+   * JSON. The next save writes over it, so it is copied first: a person can still
+   * read the routine and the days in it.
+   */
+  private async keepUnreadable(): Promise<void> {
+    const { adapter } = this.app.vault;
+    const path = `${this.manifest.dir ?? ""}/data.json`;
+    const copy = path.replace(/\.json$/, ".unreadable.json");
+    try {
+      await adapter.write(copy, await adapter.read(path));
+    } catch (error) {
+      this.reportError(error);
+    }
+    new Notice(
+      `D.O.M.S could not read its settings and started with new ones. The old file is ${copy}. Your workouts are not affected.`,
+      0,
+    );
   }
 
   /**
@@ -252,6 +293,7 @@ export default class DomsPlugin extends Plugin {
         const mine = this.stored();
         const file = JSON.parse(JSON.stringify(toFile(mine))) as unknown;
         await this.saveData(file);
+        await this.checkSaved(file);
         this.saved = readStored(file);
         return merged;
       });
@@ -261,6 +303,26 @@ export default class DomsPlugin extends Plugin {
       this.saveFailed = true;
     }
     if (news) this.redrawViews();
+  }
+
+  /**
+   * Throws if the file is still what it was.
+   *
+   * Obsidian keeps a failed save to itself: saveData resolves either way. Taking
+   * its word for it did more than leave the user in the dark. The next merge found
+   * a file without the workout in it, took that for another device having finished
+   * it, and dropped every set counted so far.
+   */
+  private async checkSaved(file: unknown): Promise<void> {
+    const wanted = readStored(file);
+    const landed = readStored(await this.loadData());
+    if (landed && wanted && sameStored(landed, wanted)) return;
+    // Something else entirely is another device, a moment later. The next merge
+    // takes that in.
+    if (landed && this.saved && !sameStored(landed, this.saved)) return;
+    throw new Error(
+      "Your settings and unfinished workouts are not being saved. Obsidian cannot write to its plugin folder.",
+    );
   }
 
   private inTurn<T>(work: () => Promise<T>): Promise<T> {

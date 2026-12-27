@@ -61,7 +61,8 @@ export function normalizeLiftSets(raw: unknown): LiftSets {
     for (const entry of value) {
       const weight = typeof entry === "number" ? entry : Number(entry);
       if (!Number.isFinite(weight) || weight <= 0) continue;
-      weights.push(Math.round(weight * 100) / 100);
+      // Past four digits it is a slip in a hand edited note, not a barbell.
+      weights.push(Math.min(9999, Math.round(weight * 100) / 100));
     }
     if (weights.length > 0) out[key] = weights;
   }

@@ -8,8 +8,12 @@ import type { ResolvedTitleSize } from "../settings/types";
  */
 const MONOSPACE_ADVANCE = 0.6;
 
-/** Below this the banner is unreadable; better to clip than to render mush. */
-const MIN_FONT_PX = 7;
+/**
+ * Below this the banner is unreadable; better to clip than to render mush. The
+ * letters are solid blocks, so at 5px they are still 25px tall and easy to read.
+ * At 7px the end of the word was cut off in a narrow sidebar.
+ */
+const MIN_FONT_PX = 5;
 
 /**
  * Width-fitting alone does not make the compact font shorter: fewer columns

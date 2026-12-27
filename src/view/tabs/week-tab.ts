@@ -190,13 +190,18 @@ export class WeekTab extends DomsTab {
     // Plan-aware: the slot that salvages a short week is full body on the
     // three day routine and a light day on powerlifting.
     const suggestion = suggestNext(week, data.plan);
+    // One unfinished push is one workout, though the week has two pushes open.
+    const counting = new Set<string>();
     for (const slot of orderSlots(week, data.plan)) {
+      const unfinished =
+        slot.done || counting.has(slot.templateId) ? null : this.draftFor(slot.templateId);
+      if (unfinished) counting.add(slot.templateId);
       this.mount(
         new SlotCard(body, {
           slot,
           template: findTemplate(slot.templateId, data.templates),
           nudge: suggestion?.slot === slot ? suggestion.nudge : null,
-          draft: this.draftFor(slot.templateId),
+          draft: unfinished,
           onOpen: (templateId) => this.showSheet(templateId),
           onDiscard: (draft) => this.confirmDiscard(draft),
         }),

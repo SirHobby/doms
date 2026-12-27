@@ -35,10 +35,11 @@ const DEFAULT_PLOT_HEIGHT = 110;
 // Points are spaced across the full width, so a gutter keeps the outermost
 // markers and their stroke from being sliced by the viewBox edge.
 const SIDE_PAD = 6;
-// Room above the plot for the max-value label, so it never sits on the line.
-const TOP_PAD = 14;
+// Room above the plot for the max-value label, so it never sits on the line or on
+// the marker of a best set at the left edge, which is 4.5px tall either way.
+const TOP_PAD = 16;
 // Below the baseline: the min-value label, then the date row underneath it.
-const MIN_LABEL_GUTTER = 14;
+const MIN_LABEL_GUTTER = 16;
 const DATE_LABEL_GUTTER = 16;
 const BOTTOM_PAD = MIN_LABEL_GUTTER + DATE_LABEL_GUTTER;
 
@@ -136,13 +137,13 @@ export class LiftChart extends Component {
   ): void {
     if (min === max) {
       // Every set at the same weight: one label, not two identical numbers
-      // stacked either side of a flat line.
-      label(svg, SIDE_PAD, (TOP_PAD + baseline) / 2, formatWeightValue(max), "start");
+      // stacked either side of a flat line. Above the line, not struck through by it.
+      label(svg, SIDE_PAD, (TOP_PAD + baseline) / 2 - 8, formatWeightValue(max), "start");
       return;
     }
 
-    label(svg, SIDE_PAD, TOP_PAD - 4, formatWeightValue(max), "start");
-    label(svg, SIDE_PAD, baseline + MIN_LABEL_GUTTER - 4, formatWeightValue(min), "start");
+    label(svg, SIDE_PAD, TOP_PAD - 8, formatWeightValue(max), "start");
+    label(svg, SIDE_PAD, baseline + MIN_LABEL_GUTTER - 2, formatWeightValue(min), "start");
   }
 
   private renderXLabels(

@@ -74,8 +74,12 @@ export class SessionStore {
       if (record) records.push(record);
     }
 
+    // By name without the ".md": with it, "2026-12-26-2.md" sorts before
+    // "2026-12-26.md", and the second workout of a day came out as the first.
     records.sort(
-      (a, b) => compareDates(a.date, b.date) || a.file.path.localeCompare(b.file.path),
+      (a, b) =>
+        compareDates(a.date, b.date) ||
+        a.file.basename.localeCompare(b.file.basename, undefined, { numeric: true }),
     );
     return records;
   }
@@ -174,7 +178,10 @@ export class SessionStore {
 
     const path = await this.freePath(dateIso);
     const body = input.note?.trim() ? `${input.note.trim()}\n` : "";
-    const file = await this.app.vault.create(path, body);
+    const file = await this.app.vault.create(path, body).catch(async (error: unknown) => {
+      await this.takeBack(path, body);
+      throw error;
+    });
 
     // Non-gym activity never competes for a slot. Otherwise, a second session
     // of the same template in the same week is a bonus (spec §2).
@@ -207,6 +214,9 @@ export class SessionStore {
         fm.lifts = lifts;
         fm.lift_unit = weightUnit;
       }
+    }).catch(async (error: unknown) => {
+      await this.takeBack(path, body);
+      throw error;
     });
 
     // processFrontMatter returns before Obsidian has re-indexed the file, so a
@@ -231,6 +241,22 @@ export class SessionStore {
       liftUnit: weightUnit,
       minutes,
     };
+  }
+
+  /**
+   * A full disk makes the file and then fails to fill it. That note counts as
+   * nothing and would sit in the log for ever, so it goes. Only if all that is in
+   * it is what was being written: sync may have put a real one there just now.
+   */
+  private async takeBack(path: string, body: string): Promise<void> {
+    const { adapter } = this.app.vault;
+    try {
+      if ((await adapter.exists(path)) && body.startsWith(await adapter.read(path))) {
+        await adapter.remove(path);
+      }
+    } catch {
+      // The write that failed is the news. That this one did too adds nothing.
+    }
   }
 
   /**
@@ -350,6 +376,9 @@ export class SessionStore {
   }
 }
 
+/** Four digits is more than anyone does. Past it is a slip in a hand edited note. */
+const MAX_COUNT = 9999;
+
 /**
  * Zero is dropped, not stored. A template can then offer every muscle group or
  * rehab area as an option without a session note recording a wall of `: 0`
@@ -362,7 +391,7 @@ function parseSets(raw: unknown): Record<MuscleGroup, number> | null {
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     const count = typeof value === "number" ? value : Number(value);
     if (!Number.isFinite(count) || count <= 0) continue;
-    out[key] = Math.round(count);
+    out[key] = Math.min(MAX_COUNT, Math.round(count));
   }
   return out;
 }

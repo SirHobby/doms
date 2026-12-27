@@ -20,6 +20,7 @@ export class ConfirmModal extends Modal {
 
   onOpen(): void {
     const { contentEl } = this;
+    this.modalEl.addClass("doms-confirm");
     this.titleEl.setText(this.options.title);
 
     for (const paragraph of this.options.body) {
