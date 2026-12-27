@@ -16,12 +16,17 @@ export interface StepperOptions {
   onChange: (value: number) => void;
 }
 
+/** So that two cards never share an id. */
+let stepperCount = 0;
+
 /**
- * One muscle group row in the session sheet: minus, count, plus.
+ * One body part: a card with minus, count, plus. The only way sets are counted,
+ * on every sheet that counts them.
  *
- * The count starts at zero and you tally sets as you do them, so the number on
- * screen is what actually happened rather than what was planned. The template's
- * suggested count rides alongside as a goal.
+ * With a goal, the count starts at zero and you tally sets as you do them, so
+ * the number on screen is what actually happened rather than what was planned.
+ * Without one there is no plan to be compared with, so the sheet opens it at a
+ * number worth adjusting instead.
  */
 export class Stepper extends Component {
   private value: number;
@@ -56,7 +61,8 @@ export class Stepper extends Component {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
-    const labelId = `doms-stepper-${slug}`;
+    // Numbered too: a name typed in another alphabet leaves nothing behind.
+    const labelId = `doms-stepper-${slug}-${++stepperCount}`;
     head.createSpan({
       cls: "doms-stepper-label",
       text: this.options.label,
@@ -108,9 +114,14 @@ export class Stepper extends Component {
   private nudge(delta: number): void {
     const next = Math.min(this.max, Math.max(this.min, this.value + delta));
     if (next === this.value) return;
+    const focused = document.activeElement;
     this.value = next;
     this.paint();
     this.options.onChange(next);
+    // At either end the button just pressed is switched off, and a button that is
+    // off drops the keyboard's place on the page. The other one is always on.
+    if (focused && focused === this.minusEl && this.minusEl.disabled) this.plusEl?.focus();
+    if (focused && focused === this.plusEl && this.plusEl.disabled) this.minusEl?.focus();
   }
 
   private paint(): void {

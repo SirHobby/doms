@@ -100,6 +100,11 @@ export interface QuickLogInput {
   templates: readonly Template[];
 }
 
+/** `session: other` opens a custom workout at its activities, so it says that. */
+function nameFor(template: Template): string {
+  return template.kind === "other" ? "an activity" : template.name;
+}
+
 /**
  * One big button that goes straight to logging.
  *
@@ -126,7 +131,7 @@ export function renderQuickLogWidget(
   renderIcon(button, "log");
 
   const text = button.createSpan({ cls: "doms-widget-logtext" });
-  text.setText(label ?? (template ? `Log ${template.name}` : "Log a session"));
+  text.setText(label ?? (template ? `Log ${nameFor(template)}` : "Log a session"));
 
   // A requested session that does not exist should still get you to the app,
   // but silently is the wrong kind of forgiving: a typo would leave a button

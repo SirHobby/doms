@@ -2,6 +2,7 @@ import { debounce, Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { DOMS_DISPLAY_NAME, DOMS_ICON, VIEW_TYPE_DOMS } from "./constants";
 import { today, weekKeyFor } from "./data/dates";
 import { DomsData } from "./data/doms-data";
+import { readOwnListsFrom } from "./data/own";
 import {
   draftKey,
   isWorthKeeping,
@@ -47,6 +48,9 @@ export default class DomsPlugin extends Plugin {
   private readonly flushDrafts = debounce(() => void this.persist(), 400, false);
 
   async onload(): Promise<void> {
+    // Labels are needed everywhere a body part is named, notes included, so they
+    // are read from the settings as they stand rather than handed around.
+    readOwnListsFrom(() => this.settings);
     await this.loadSettings();
     await this.resolvePendingPlan();
 
@@ -212,9 +216,9 @@ export default class DomsPlugin extends Plugin {
     this.flushDrafts();
   }
 
-  /** Drops a draft: committed, or discarded from the week. */
-  clearDraft(templateId: string, dateIso: string): void {
-    delete this.drafts[draftKey(templateId, dateIso)];
+  /** Drops a draft: committed, moved to another day, or discarded. */
+  clearDraft(draft: SessionDraft): void {
+    delete this.drafts[keyOf(draft)];
     this.flushDrafts();
   }
 

@@ -8,6 +8,7 @@ import {
   weekKeyFor,
   WeekDay,
 } from "./dates";
+import { MAX_MINUTES, sameActivity, totalMinutes, type LoggedActivity } from "./activities";
 import { migrateSets, type MuscleGroup } from "./muscles";
 import { contentFolder, ideasFolder, logFolder, rehabFolder, sessionPath } from "./paths";
 import { isWeightUnit, type WeightUnit } from "../settings/units";
@@ -117,7 +118,8 @@ export class SessionStore {
     const liftUnit = isWeightUnit(fm.lift_unit)
       ? fm.lift_unit
       : this.config().weightUnit;
-    const minutes = parseMinutes(fm.minutes);
+    const activities = parseActivities(fm.activities);
+    const minutes = parseMinutes(fm.minutes) ?? parseMinutes(totalMinutes(activities));
     const planId = typeof fm.plan === "string" && fm.plan.trim() ? fm.plan.trim() : null;
 
     // week is denormalized on disk, but a hand-edited or stale value would
@@ -136,6 +138,7 @@ export class SessionStore {
       sets,
       totalSets: sumValues(sets),
       activity,
+      ...(activities.length > 0 ? { activities } : {}),
       lifts,
       liftUnit,
       minutes,
@@ -156,7 +159,15 @@ export class SessionStore {
     // rather than tracked twice. `lifts` stays alongside as the detail: the
     // volume readout only ever reads `sets`, so nothing is double counted.
     const sets = foldLiftsIntoSets(parseSets(input.sets) ?? {}, lifts);
-    const minutes = parseMinutes(input.minutes);
+    const activities = parseActivities(input.activities);
+    const activity = activities[0]?.name ?? (input.activity?.trim() || null);
+    const minutes = parseMinutes(
+      activities.length > 0 ? totalMinutes(activities) : input.minutes,
+    );
+    // One activity is fully said by `activity` and `minutes`. The map is only
+    // for telling several apart, and those two stay right beside it: the first
+    // activity and the total, so queries written against them keep working.
+    const several = activities.length > 1;
     const weightUnit = this.config().weightUnit;
     const total = sumValues(sets);
     const weekKey = weekKeyFor(date, this.config().weekStart);
@@ -173,7 +184,6 @@ export class SessionStore {
         : this.wouldBeBonus(weekKey, input.templateId, file)
           ? "bonus"
           : "required";
-    const activity = input.activity?.trim() || null;
 
     await this.app.fileManager.processFrontMatter(file, (fm: Frontmatter) => {
       fm.doms = "session";
@@ -188,6 +198,11 @@ export class SessionStore {
       // Written only when there is something to write, so a note logged
       // without them stays as short as it always was.
       if (minutes !== null) fm.minutes = minutes;
+      if (several) {
+        fm.activities = Object.fromEntries(
+          activities.map((entry) => [entry.name, entry.minutes ?? 0]),
+        );
+      }
       if (Object.keys(lifts).length > 0) {
         fm.lifts = lifts;
         fm.lift_unit = weightUnit;
@@ -211,6 +226,7 @@ export class SessionStore {
       sets,
       totalSets: total,
       activity,
+      ...(several ? { activities } : {}),
       lifts,
       liftUnit: weightUnit,
       minutes,
@@ -285,6 +301,25 @@ export class SessionStore {
     return missing.length;
   }
 
+  /**
+   * Every template id a note in the log mentions, so a new day can avoid them.
+   *
+   * Reads the raw value, whether or not the rest of the note makes sense, and
+   * opens the file when Obsidian has not indexed it yet. An id handed out twice
+   * would quietly attach old workouts to a new day, for good.
+   */
+  async templateIdsInUse(): Promise<Set<string>> {
+    const ids = new Set<string>();
+    for (const file of markdownFilesIn(this.app, logFolder(this.root))) {
+      const cache = this.app.metadataCache.getFileCache(file);
+      const id: unknown = cache
+        ? cache.frontmatter?.template
+        : /^template:[ \t]*["']?([^"'\r\n]+)/m.exec(await this.app.vault.cachedRead(file))?.[1];
+      if (typeof id === "string") ids.add(id.trim().toLowerCase());
+    }
+    return ids;
+  }
+
   /** Undo. Goes to the vault trash rather than a hard delete. */
   async undo(record: SessionRecord): Promise<void> {
     await this.app.fileManager.trashFile(record.file);
@@ -346,13 +381,33 @@ function sumValues(sets: Record<MuscleGroup, number>): number {
  * Non-positive and non-finite weights are dropped rather than stored as zero.
  */
 
+/**
+ * `activities: { Walk: 30, Yoga: 0 }`, where 0 says it was not timed.
+ *
+ * Anything that is not a name with a number beside it is ignored rather than
+ * guessed at: the note still has `activity`, so nothing disappears.
+ */
+function parseActivities(raw: unknown): LoggedActivity[] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+
+  const out: LoggedActivity[] = [];
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const name = key.trim();
+    if (!name) continue;
+    const minutes = parseMinutes(value);
+    const twin = out.find((entry) => sameActivity(entry.name, name));
+    if (twin) twin.minutes = totalMinutes([twin, { name, minutes }]);
+    else out.push({ name, minutes });
+  }
+  return out;
+}
+
 /** Minutes of activity. Null means "not recorded", which is not the same as 0. */
 function parseMinutes(raw: unknown): number | null {
   if (raw === null || raw === undefined || raw === "") return null;
   const value = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isFinite(value) || value <= 0) return null;
-  // A day is the ceiling; anything past it is a typo, not a workout.
-  return Math.min(1440, Math.round(value));
+  return Math.min(MAX_MINUTES, Math.round(value));
 }
 
 /** Adds each lift's sets to the muscle it trains. Never mutates the input. */
@@ -369,4 +424,4 @@ function foldLiftsIntoSets(
   return out;
 }
 
-export { parseSets, sumValues, parseMinutes, foldLiftsIntoSets };
+export { parseSets, sumValues, parseMinutes, parseActivities, foldLiftsIntoSets };

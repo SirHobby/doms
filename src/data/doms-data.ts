@@ -146,6 +146,11 @@ export class DomsData {
   commitAsPlanned(templateId: string, date?: CivilDate): Promise<SessionRecord> {
     const template = this.templates.find((t) => t.id === templateId);
     if (!template) throw new Error(`D.O.M.S: unknown template "${templateId}".`);
-    return this.commit({ templateId, sets: { ...template.sets }, date });
+    return this.commit({
+      templateId,
+      sets: { ...template.sets },
+      ...(template.activities ? { activities: template.activities } : {}),
+      date,
+    });
   }
 }

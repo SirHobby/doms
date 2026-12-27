@@ -12,11 +12,11 @@ Your training history is plain markdown in your own vault. If this plugin disapp
 
 **Week**: your routine as a set of slots, and how many days you have trained. A day counts once you log any workout on it. Your routine only sets how many days make a complete week, so if your shoulder hurts and you do rehab in place of push, the day still counts and your streak carries on. The push stays on the page as a slot you have not filled, and two workouts in one day are still one day.
 
-Tap a slot, count your sets as you go, log it. One tap logs the whole session as planned if you did exactly that. Trained something the session doesn't list? Tap **+** to add any body part (abs after push day, grip work, whatever it was) and it logs like the rest.
+Tap a slot, count your sets as you go, log it. One tap logs the whole session as planned if you did exactly that. Trained something the session doesn't list? Tap **+** to add any body part or activity (abs after push day, a bike ride home) and it logs in the same note. Until you count one of the day's own body parts, the button logs the whole plan plus what you added; after that it logs exactly what you counted. It always says how many sets that is.
 
-Counting is saved as you go. Put your phone away between sets, switch to another note, come back tomorrow. The workout is still there, marked **In progress** on its card, with **Continue** and **Discard**. Nothing reaches your log until you commit it, so undo stays a single deleted file.
+Counting is saved as you go, from the first thing you pick. Put your phone away between sets, switch to another note, come back tomorrow. The workout is still there, marked **In progress**, with its date if it is for another day, and with **Continue** and **Discard**. Nothing reaches your log until you commit it, so undo stays a single deleted file, and it gives you your counting back.
 
-Forgot yesterday? Every logging screen carries a date, so you can put the session on the day it actually happened. **Log a custom workout** at the bottom of the Week tab covers anything your routine didn't ask for: a missed session, an extra one, or something that fits no template at all. Pick the body parts you trained and log it; change the date in the header if it wasn't today. Backdating reaches 30 days, and a backdated session counts fully toward that week's totals, completion and streak.
+Forgot yesterday? Every logging screen carries a date, so you can put the session on the day it actually happened. **Log a custom workout**, the last button on the Week tab, covers anything your routine didn't ask for: a missed session, an extra one, a hike, a game of pickleball, or lifting and a game together. Say what kind it was, pick as many body parts and activities as you like, set the sets and times, and log it as one workout; change the date in the header if it wasn't today. Backdating reaches 30 days, and a backdated session counts fully toward that week's totals, completion and streak.
 
 **Stats**: pick a time range, **MTD**, **YTD** or **All time**. It opens on the current year every time. Under it, your current and best week streak with your sessions and total sets, then a month-by-month activity calendar, your main lifts, and your training: your **top 5** body parts by sets, your **bottom 5** with how long ago you last trained each, and **View all records** for the rest, from rehab to runs to pickleball. Last comes **this week's sets** for each body part against what your routine asks of it, as a bar you can watch move. Your streak, the calendar and this week never change with the range, so a new year starts your totals fresh and leaves your streak alone.
 
@@ -36,11 +36,13 @@ Forgot yesterday? Every logging screen carries a date, so you can put the sessio
 | **Powerlifting, seven days** | Bench ×2 · Pull ×2 · Squat · Deadlift · Cardio | ~86 |
 | **Custom** | Nothing prescribed, you set the number | your call |
 
-On **Custom** there are no preset workouts. Build each session from the body parts you actually trained, and set your own number of days a week in settings, from one to seven. As on every other routine, any workout makes its day count, and extra days are a bonus that never raises the bar.
+On **Custom** nothing is prescribed. Start from a ready-made day, build each session from what you actually did, or save the ones you repeat: **Save as a day** on any workout, or **Edit | Add** beside your days, where you can also change, rename, reorder, copy and delete them. A saved day works like any other: tap it, count toward its goals, or log it as planned in two taps. Deleting one leaves the workouts you logged with it alone. Set your own number of days a week in settings, from one to seven. As on every other routine, any workout makes its day count, and extra days are a bonus that never raises the bar.
 
 Weekly volume targets are **derived from whichever routine you pick**, never hardcoded, so a perfectly executed week never reads as a failure. Push / pull / legs is sized so every tracked body part lands on twelve sets a week: six gym days should deliver more than three.
 
-Body parts that carry a target are the ones a routine is built around. Abs and rehab work don't: they're logged and counted the same way, and show up in your stats as sets done, but no bar ever tells you that you owe rotator cuff work.
+Body parts that carry a target are the ones a routine is built around. Abs and rehab work don't: they're logged and counted the same way, and show up in your stats as sets done, but no bar ever tells you that you owe rotator cuff work. Finer ones, such as rear delts, traps or upper chest, are logged under their own name and fill the bar of the body part they belong to.
+
+Not on the list? Add your own body part or activity from the search, or under **Your body parts** and **Your activities** in the picker. Renaming one later changes what it is called on screen, never what your notes say.
 
 Each session records the routine you were following at the time, so switching later leaves your past weeks judged by what you actually did.
 
@@ -58,7 +60,7 @@ Those sets count toward your muscle volume exactly like any other set, so target
 
 ## Cardio and duration
 
-Cardio, and any "different workout" (a hike, a game of basketball), makes its day count like any other. Both can carry how long they took: 20, 30, 45, 60 or 90 minutes, or a number of your own. That is optional everywhere: skip it and the session logs exactly as it always did.
+Cardio, and any other activity (a hike, a game of basketball), makes its day count like any other, on its own or alongside sets. Each can carry how long it took: 20, 30, 45, 60 or 90 minutes, or a number of your own. That is optional everywhere.
 
 Duration feeds the same intensity reading sets do: a day is scored by whichever is heavier, its set count or its time on the clock, so a two hour hike no longer paints the same faint square on the month calendar as a ten minute walk.
 
@@ -90,6 +92,16 @@ Felt strong. Knee twinge on the last set of extensions.
 ```
 
 Flat frontmatter, so Dataview and Bases can query your training history without the plugin. Your notes below the frontmatter are never touched.
+
+Activities add `activity` and `minutes`. A workout with more than one keeps those two, as the first activity and the total time, and lists them all beside it, with `0` for one you didn't time:
+
+```yaml
+activity: Walk
+minutes: 90
+activities:
+  Walk: 30
+  Yoga: 60
+```
 
 ---
 
@@ -136,6 +148,8 @@ The plugin registers a URL scheme, so an Apple Shortcut or Android shortcut can 
 ```
 obsidian://doms?action=log&session=upper
 ```
+
+`session` can be any workout: a routine's day, `cardio`, `custom`, or `other` to go straight to picking an activity. A day you saved goes by its id, which is what its notes say after `template:`.
 
 There's also a **Quick log a session** command, which you can add to the Obsidian mobile toolbar to reach it from anywhere in the app.
 

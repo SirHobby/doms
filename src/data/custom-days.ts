@@ -2,17 +2,19 @@
  * Days the user built themselves.
  *
  * The custom routine prescribes nothing, which makes logging the same workout
- * twice a week of retyping: pick the body parts, count, repeat. A created day is
- * that choice saved once — a name and a set of body parts with suggested counts,
- * offered on the Week tab as a one tap workout like any prescribed one.
+ * twice a week of retyping: pick the body parts, count, repeat. A saved day is
+ * that choice made once: a name with body parts and suggested counts, activities
+ * or both, offered on the Week tab as a one tap workout like any prescribed one.
  *
  * They live in settings rather than in the vault. A template is configuration,
  * not training history: nothing about it belongs in a folder the user reads, and
  * deleting one must never touch the sessions logged under it.
  */
 
+import { MAX_MINUTES } from "./activities";
+import { fold } from "./catalogue";
 import type { MuscleGroup } from "./muscles";
-import type { Template } from "./templates";
+import { DEFAULT_TEMPLATES, findTemplate, type Template } from "./templates";
 
 export interface CustomDay {
   /**
@@ -24,10 +26,9 @@ export interface CustomDay {
   name: string;
   /** Body part -> suggested set count. */
   sets: Record<MuscleGroup, number>;
+  /** Activity -> usual minutes, 0 for not timed. Absent when there are none. */
+  activities?: Record<string, number>;
 }
-
-/** What a body part starts at when you add it to a day. */
-export const DEFAULT_DAY_SETS = 3;
 
 export const MAX_DAY_NAME = 40;
 
@@ -42,6 +43,15 @@ export function isCustomDayId(id: string): boolean {
   return id.startsWith(CUSTOM_DAY_PREFIX);
 }
 
+/** Offered until the user has days of their own, and to copy from after that. */
+const READY_MADE_DAY_IDS = ["full", "upper", "lower", "push", "pull", "legs"] as const;
+
+export function readyMadeDays(
+  templates: readonly Template[] = DEFAULT_TEMPLATES,
+): Template[] {
+  return READY_MADE_DAY_IDS.flatMap((id) => findTemplate(id, templates) ?? []);
+}
+
 function slugify(name: string): string {
   const slug = name
     .toLowerCase()
@@ -50,7 +60,13 @@ function slugify(name: string): string {
   return slug || "day";
 }
 
-/** A readable id, suffixed only as far as it takes to be unique. */
+/**
+ * A readable id, suffixed only as far as it takes to be unique.
+ *
+ * `taken` has to hold every id the notes use, not just the days there are now:
+ * a deleted day leaves its workouts behind, and a new one that took over its id
+ * would take over those too. `DayBook` is what gathers them.
+ */
 export function makeDayId(name: string, taken: ReadonlySet<string>): string {
   const base = `${CUSTOM_DAY_PREFIX}${slugify(name)}`;
   if (!taken.has(base)) return base;
@@ -58,6 +74,16 @@ export function makeDayId(name: string, taken: ReadonlySet<string>): string {
   for (let n = 2; ; n++) {
     const candidate = `${base}-${n}`;
     if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/** "Legs", or "Legs 2" when there is one already. Cut so the number always fits. */
+export function freeDayName(name: string, days: readonly CustomDay[]): string {
+  const taken = new Set(days.map((day) => fold(day.name)));
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? "" : ` ${n}`;
+    const candidate = `${name.slice(0, MAX_DAY_NAME - suffix.length).trim()}${suffix}`;
+    if (!taken.has(fold(candidate))) return candidate;
   }
 }
 
@@ -72,14 +98,27 @@ export function dayTemplate(day: CustomDay): Template {
     name: day.name,
     kind: "strength",
     sets: { ...day.sets },
+    ...(day.activities ? { activities: { ...day.activities } } : {}),
     userDefined: true,
   };
 }
 
-export function daySetTotal(day: CustomDay): number {
+export function daySetTotal(day: Pick<CustomDay, "sets">): number {
   let total = 0;
   for (const count of Object.values(day.sets)) total += count;
   return total;
+}
+
+/** Whether two days, or a day and a workout, come to the same thing. */
+export function sameDay(
+  a: Pick<CustomDay, "sets" | "activities">,
+  b: Pick<CustomDay, "sets" | "activities">,
+): boolean {
+  const flat = (counts: Readonly<Record<string, number>>) =>
+    JSON.stringify(
+      Object.entries(counts).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)),
+    );
+  return flat(a.sets) === flat(b.sets) && flat(a.activities ?? {}) === flat(b.activities ?? {});
 }
 
 /**
@@ -102,6 +141,17 @@ export function normalizeCustomDays(raw: unknown): CustomDay[] {
   return out;
 }
 
+/** Name -> whole number, dropping anything a stepper or a time could not be. */
+export function normalizeCounts(raw: unknown, max = Infinity): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [name, count] of Object.entries(raw as Record<string, unknown>)) {
+    if (!name.trim() || typeof count !== "number") continue;
+    if (Number.isInteger(count) && count >= 0) out[name] = Math.min(max, count);
+  }
+  return out;
+}
+
 function normalizeDay(raw: unknown): CustomDay | null {
   if (!raw || typeof raw !== "object") return null;
   const data = raw as Record<string, unknown>;
@@ -109,24 +159,17 @@ function normalizeDay(raw: unknown): CustomDay | null {
   if (typeof data.id !== "string" || !isCustomDayId(data.id)) return null;
   if (typeof data.name !== "string" || !data.name.trim()) return null;
 
-  const sets: Record<MuscleGroup, number> = {};
-  if (data.sets && typeof data.sets === "object") {
-    for (const [muscle, count] of Object.entries(
-      data.sets as Record<string, unknown>,
-    )) {
-      if (typeof count === "number" && Number.isInteger(count) && count >= 0) {
-        sets[muscle] = count;
-      }
-    }
-  }
+  const sets = normalizeCounts(data.sets);
+  const activities = normalizeCounts(data.activities, MAX_MINUTES);
+  const active = Object.keys(activities).length > 0;
 
-  // A day with no body parts on it cannot be logged and cannot be edited back
-  // into usefulness from the week page, so it is not kept.
-  if (Object.keys(sets).length === 0) return null;
+  // A day with nothing on it cannot be logged, so it is not kept.
+  if (Object.keys(sets).length === 0 && !active) return null;
 
   return {
     id: data.id,
     name: data.name.trim().slice(0, MAX_DAY_NAME),
     sets,
+    ...(active ? { activities } : {}),
   };
 }

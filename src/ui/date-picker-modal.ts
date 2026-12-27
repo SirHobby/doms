@@ -86,16 +86,19 @@ export class DatePickerModal extends Modal {
 
   /** Yesterday is the whole reason this dialog exists; today undoes a misfire. */
   private renderShortcuts(parent: HTMLElement): void {
-    const row = parent.createDiv({ cls: "doms-chips doms-datepicker-shortcuts" });
+    const row = parent.createDiv({ cls: "doms-pair doms-datepicker-shortcuts" });
 
     for (const [label, offset] of [
       ["Today", 0],
       ["Yesterday", -1],
     ] as const) {
       const date = addDays(this.max, offset);
-      const chip = row.createEl("button", { cls: "doms-chip", text: label });
-      chip.type = "button";
-      chip.addEventListener("click", () => this.pick(date));
+      const button = row.createEl("button", {
+        cls: "doms-button doms-button-secondary",
+        text: label,
+      });
+      button.type = "button";
+      button.addEventListener("click", () => this.pick(date));
     }
   }
 

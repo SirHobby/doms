@@ -30,12 +30,14 @@ interface DatedHeaderOptions extends HeaderOptions {
   onDateChange?: (date: CivilDate, previous: CivilDate) => void;
 }
 
-/** A sheet that logs nothing, such as "Create a day", and so has no date. */
+/** A sheet that logs nothing, such as "New day", and so has no date. */
 interface UndatedHeaderOptions extends HeaderOptions {
   undated: true;
 }
 
 export type SheetHeaderOptions = DatedHeaderOptions | UndatedHeaderOptions;
+
+const BACK_TO_WEEK = "Back to the week";
 
 /**
  * Back, title, date — the row every sheet opens with (spec §4.2).
@@ -48,6 +50,8 @@ export type SheetHeaderOptions = DatedHeaderOptions | UndatedHeaderOptions;
 export class SheetHeader extends Component {
   private date: CivilDate;
   private dateEl: HTMLButtonElement | null = null;
+  private backEl: HTMLButtonElement | null = null;
+  private titleEl: HTMLElement | null = null;
 
   constructor(
     private readonly parent: HTMLElement,
@@ -68,12 +72,19 @@ export class SheetHeader extends Component {
 
     const back = iconButton(header, {
       icon: "back",
-      label: "Back to the week",
+      label: BACK_TO_WEEK,
       cls: "doms-sheet-back",
     });
+    this.backEl = back;
     this.registerDomEvent(back, "click", () => this.options.onBack());
 
-    header.createEl("h3", { cls: "doms-sheet-title", text: this.options.title });
+    // Reachable by script only: a new step moves focus to its title, so a screen
+    // reader says where you are and the next Tab starts from the top.
+    this.titleEl = header.createEl("h3", {
+      cls: "doms-sheet-title",
+      text: this.options.title,
+      attr: { tabindex: "-1" },
+    });
 
     if (this.options.undated) return;
 
@@ -83,6 +94,19 @@ export class SheetHeader extends Component {
     this.registerDomEvent(date, "click", () => this.openPicker());
 
     this.paint();
+  }
+
+  /**
+   * Steps of one sheet share one header, so the arrow and the date stay exactly
+   * where they are while the words change.
+   */
+  setStep(title: string, first: boolean): void {
+    this.titleEl?.setText(title);
+    this.backEl?.setAttribute("aria-label", first ? BACK_TO_WEEK : "Back");
+  }
+
+  focusTitle(): void {
+    this.titleEl?.focus({ preventScroll: true });
   }
 
   private openPicker(): void {

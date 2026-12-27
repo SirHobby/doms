@@ -3,6 +3,7 @@ import { formatIsoDate, shiftMonth, today } from "../../data/dates";
 import { buildMonth, type StatsOptions } from "../../data/stats";
 import type { SessionRecord } from "../../data/types";
 import { countSets } from "../../data/muscles";
+import { sessionLabel } from "../../data/week-state";
 import { iconButton, type ControlIcon } from "../../ui/icon";
 
 export interface CalendarMonth {
@@ -150,8 +151,9 @@ export class MonthCalendar extends Component {
     sessions: readonly SessionRecord[],
   ): string {
     if (sessions.length === 0) return `${dateIso}: nothing logged`;
+    // By the names the week uses, which say both halves of a mixed workout.
     const names = sessions
-      .map((session) => session.activity ?? session.templateId)
+      .map((session) => sessionLabel(session, this.options.stats.templates))
       .join(", ");
 
     // Sets are what a gym day is measured in; minutes are what a cardio day is

@@ -18,7 +18,8 @@ import {
   slotCount,
   type Plan,
 } from "./plans";
-import { describeSets } from "./muscles";
+import { activitiesOf } from "./activities";
+import { describeWorkout, withActivities } from "./workout";
 import { CUSTOM_TEMPLATE_ID, MuscleGroup, Template } from "./templates";
 import type { SessionRecord, SlotState, StreakState, WeekState } from "./types";
 
@@ -36,7 +37,8 @@ export interface DeriveOptions {
 
 /**
  * Does a day with only "a different workout" on it (a hike, basketball) count
- * as trained? The rule is "did you log a workout that day", so yes.
+ * as trained? The rule is "did you log a workout that day", so yes. These are
+ * older notes, `template: other`; a hike logged now is a custom workout.
  *
  * This is the only place that decides. Set it to false and those workouts are
  * still logged and listed, but their day stops counting.
@@ -150,7 +152,11 @@ export function deriveWeekState(
     return {
       templateId: template.id,
       // "Push 1" and "Push 2" only when the plan actually asks for both.
-      name: repeats > 1 ? `${template.name} ${occurrence}` : template.name,
+      name: slotName(
+        repeats > 1 ? `${template.name} ${occurrence}` : template.name,
+        template,
+        session,
+      ),
       done: session !== null,
       session,
     };
@@ -185,22 +191,41 @@ export function deriveWeekState(
 }
 
 /**
+ * A push day with a bike ride on the end is "Push & bike ride". A cardio slot is
+ * an activity already, so its name says enough.
+ */
+function slotName(
+  name: string,
+  template: Template,
+  session: SessionRecord | null,
+): string {
+  if (!session || template.kind === "cardio") return name;
+  return withActivities(name, session, template.activities);
+}
+
+/**
  * A readable name for a logged session.
  *
- * Custom workouts carry no stored name, so they are described by what they hit
+ * Custom workouts carry no stored name, so they are described by what is in them
  * — "Chest & shoulders" rather than five identical "Custom workout" rows. Cardio
- * and other activity already say what they were.
+ * and other activity are described the same way. A day with a name goes by it.
+ *
+ * An activity never stands in for the sets logged beside it. Both show.
  */
 export function sessionLabel(
   session: SessionRecord,
   templates: readonly Template[],
 ): string {
-  if (session.activity) return session.activity;
-  if (session.templateId === CUSTOM_TEMPLATE_ID) {
-    return describeSets(session.sets);
-  }
   const template = templates.find((t) => t.id === session.templateId);
-  return template?.name ?? describeSets(session.sets);
+  const named =
+    template?.kind === "strength" && template.id !== CUSTOM_TEMPLATE_ID;
+  if (named) return withActivities(template.name, session, template.activities);
+
+  const did = activitiesOf(session).map((entry) => entry.name);
+  if (did.length === 0 && template) {
+    if (template.id !== CUSTOM_TEMPLATE_ID) return template.name;
+  }
+  return describeWorkout(session.sets, did);
 }
 
 /**

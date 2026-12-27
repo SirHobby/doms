@@ -12,10 +12,12 @@
  * session frontmatter, where the user reads them and queries them with Dataview.
  */
 
+import { ownParts } from "./own";
+
 export type MuscleGroup = string;
 
 /** Picker grouping, and the order body parts are offered in. */
-export type MuscleSection = "push" | "pull" | "legs" | "core" | "rehab";
+export type MuscleSection = "push" | "pull" | "legs" | "core" | "rehab" | "whole";
 
 export const MUSCLE_SECTION_ORDER: readonly MuscleSection[] = [
   "push",
@@ -23,6 +25,7 @@ export const MUSCLE_SECTION_ORDER: readonly MuscleSection[] = [
   "legs",
   "core",
   "rehab",
+  "whole",
 ];
 
 export const MUSCLE_SECTION_LABELS: Record<MuscleSection, string> = {
@@ -31,6 +34,7 @@ export const MUSCLE_SECTION_LABELS: Record<MuscleSection, string> = {
   legs: "Legs",
   core: "Core",
   rehab: "Rehab and accessory",
+  whole: "Whole body",
 };
 
 export interface MuscleGroupDef {
@@ -46,13 +50,20 @@ export interface MuscleGroupDef {
    */
   tracked: boolean;
   section: MuscleSection;
+  /**
+   * The main body part this one is a piece of. It is logged and listed under its
+   * own name, and its sets also count where the whole is judged: see `partOf`.
+   */
+  partOf?: MuscleGroup;
+  /** There to be picked, but not laid out on the prescribed Rehab day. */
+  pickOnly?: true;
 }
 
 /**
  * `back` was one group covering everything from lats to spinal erectors, which
  * made a pull day unreadable and a weekly target meaningless. It is split in
- * two. Upper back absorbs traps, rhomboids and rear delts, which is why there
- * is no separate rear delt group and why shoulders stays whole.
+ * two. Upper back takes in traps, rhomboids and rear delts: they can be logged
+ * by name, and count toward it rather than carrying a target of their own.
  */
 export const UPPER_BACK = "upper back";
 export const LATS_LOWER_BACK = "lats and lower back";
@@ -65,6 +76,10 @@ export const MUSCLE_GROUPS: readonly MuscleGroupDef[] = [
   { id: "chest", label: "Chest", tracked: true, section: "push" },
   { id: "shoulders", label: "Shoulders", tracked: true, section: "push" },
   { id: "triceps", label: "Triceps", tracked: true, section: "push" },
+  { id: "upper chest", label: "Upper chest", tracked: false, section: "push", partOf: "chest" },
+  { id: "front delts", label: "Front delts", tracked: false, section: "push", partOf: "shoulders" },
+  { id: "side delts", label: "Side delts", tracked: false, section: "push", partOf: "shoulders" },
+  { id: "serratus", label: "Serratus", tracked: false, section: "push" },
 
   // --- pull ---
   { id: UPPER_BACK, label: "Upper back", tracked: true, section: "pull" },
@@ -76,18 +91,26 @@ export const MUSCLE_GROUPS: readonly MuscleGroupDef[] = [
   },
   { id: "biceps", label: "Biceps", tracked: true, section: "pull" },
   { id: "forearms", label: "Forearms", tracked: true, section: "pull" },
+  { id: "rear delts", label: "Rear delts", tracked: false, section: "pull", partOf: UPPER_BACK },
+  { id: "traps", label: "Traps", tracked: false, section: "pull", partOf: UPPER_BACK },
+  { id: "rhomboids", label: "Rhomboids", tracked: false, section: "pull", partOf: UPPER_BACK },
+  { id: "grip", label: "Grip", tracked: false, section: "pull", partOf: "forearms" },
 
   // --- legs ---
   { id: "quads", label: "Quads", tracked: true, section: "legs" },
   { id: "hamstrings", label: "Hamstrings", tracked: true, section: "legs" },
   { id: "glutes", label: "Glutes", tracked: true, section: "legs" },
   { id: "calves", label: "Calves", tracked: true, section: "legs" },
+  { id: "soleus", label: "Soleus", tracked: false, section: "legs", partOf: "calves" },
 
   // --- core ---
   // Abs are loggable and counted, but carry no weekly target: direct ab work is
   // accessory, and a bar demanding twelve sets of it every week is a goal the
   // user never asked for.
   { id: "core", label: "Core", tracked: false, section: "core" },
+  { id: "obliques", label: "Obliques", tracked: false, section: "core" },
+  { id: "lower abs", label: "Lower abs", tracked: false, section: "core" },
+  { id: "pelvic floor", label: "Pelvic floor", tracked: false, section: "core" },
 
   // --- rehab and accessory ---
   // All untracked. These are stabilisers and joint work: they belong in the log
@@ -124,6 +147,21 @@ export const MUSCLE_GROUPS: readonly MuscleGroupDef[] = [
   // entry for them would be more precision than anyone logs.
   { id: "feet", label: "Feet & arches", tracked: false, section: "rehab" },
   { id: "balance", label: "Balance", tracked: false, section: "rehab" },
+  // Offered in the picker only. The Rehab day is a list you read top to bottom,
+  // and seven more rows nobody asked for would bury the ones people use.
+  { id: "jaw", label: "Jaw", tracked: false, section: "rehab", pickOnly: true },
+  { id: "hands and fingers", label: "Hands & fingers", tracked: false, section: "rehab", pickOnly: true },
+  { id: "piriformis", label: "Piriformis", tracked: false, section: "rehab", pickOnly: true },
+  { id: "si joint", label: "SI joint", tracked: false, section: "rehab", pickOnly: true },
+  { id: "it band", label: "IT band", tracked: false, section: "rehab", pickOnly: true },
+  { id: "achilles", label: "Achilles", tracked: false, section: "rehab", pickOnly: true },
+  { id: "breathing", label: "Breathing", tracked: false, section: "rehab", pickOnly: true },
+
+  // --- whole body ---
+  { id: "full body", label: "Full body", tracked: false, section: "whole" },
+  { id: "carries", label: "Carries", tracked: false, section: "whole" },
+  { id: "jumps", label: "Jumps", tracked: false, section: "whole" },
+  { id: "stretching", label: "Stretching", tracked: false, section: "whole" },
 ];
 
 const BY_ID = new Map(MUSCLE_GROUPS.map((m) => [m.id, m]));
@@ -133,11 +171,26 @@ export function findMuscle(id: MuscleGroup): MuscleGroupDef | null {
 }
 
 /**
- * Display text for a body part. Falls back to the raw id so a hand-edited note
- * naming something off-list still renders, rather than showing a blank row.
+ * Display text for a body part, the user's own included. Falls back to the raw
+ * id so a hand-edited note naming something off-list still renders, rather than
+ * showing a blank row.
  */
 export function muscleLabel(id: MuscleGroup): string {
-  return BY_ID.get(id)?.label ?? id;
+  return (
+    BY_ID.get(id)?.label ?? ownParts().find((own) => own.id === id)?.label ?? id
+  );
+}
+
+/**
+ * The main body part a finer one belongs to: rear delts are upper back work.
+ *
+ * Worked out when reading, never written down. Only the two places that judge a
+ * main body part use it, the weekly bars and the Bottom 5, so that logging rear
+ * delts does not read as neglecting your upper back. Everywhere that adds sets
+ * up leaves it alone, because there it would count the same set twice.
+ */
+export function partOf(id: MuscleGroup): MuscleGroup | null {
+  return BY_ID.get(id)?.partOf ?? null;
 }
 
 /**
@@ -184,6 +237,12 @@ export function countSets(sets: number): string {
   return `${sets} ${sets === 1 ? "set" : "sets"}`;
 }
 
+/** For joining names mid phrase. "SI joint" and "HIIT class" keep their capitals. */
+export function uncapitalize(text: string): string {
+  if (/^\p{Lu}{2}/u.test(text)) return text;
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 /**
  * A one-line name for a set of body parts, e.g. "Chest & shoulders".
  *
@@ -192,10 +251,6 @@ export function countSets(sets: number): string {
  * The body parts already say what it was, so the label is derived at render
  * time rather than stored. Nothing on disk depends on it, so it can change.
  */
-function uncapitalize(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
 export function describeSets(
   sets: Record<MuscleGroup, number>,
   fallback = "Custom workout",

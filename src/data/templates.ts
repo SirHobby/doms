@@ -11,7 +11,8 @@ export type { MuscleGroup };
 
 /**
  * Areas offered on a rehab day: everything the canonical list marks as rehab or
- * accessory work, plus the two leg groups that genuinely get rehabbed.
+ * accessory work and does not keep for the picker, plus the two leg groups that
+ * genuinely get rehabbed.
  *
  * A rehab day is pick-and-choose — you do the two or three things that feel off,
  * not the whole list — so most of these default to zero sets. Zero-set entries
@@ -19,7 +20,7 @@ export type { MuscleGroup };
  * inflating what gets logged.
  */
 export const REHAB_AREAS: readonly MuscleGroup[] = [
-  ...MUSCLE_GROUPS.filter((m) => m.section === "rehab").map((m) => m.id),
+  ...MUSCLE_GROUPS.filter((m) => m.section === "rehab" && !m.pickOnly).map((m) => m.id),
   // Tracked leg groups, offered here too: a rehabbed hamstring or achilles is
   // still hamstring and calf work, so it counts toward those weekly bars rather
   // than becoming a shadow group that means the same thing.
@@ -65,7 +66,8 @@ function rehabSets(): Record<MuscleGroup, number> {
  *
  * "strength" is gym work with muscle groups and set counts.
  * "cardio" is a conditioning slot: it records an activity rather than sets.
- * "other" is activity outside the plan entirely. It never fills a slot.
+ * "other" is activity outside the plan entirely. It never fills a slot. Only
+ * older notes have it: see OTHER_TEMPLATE_ID.
  */
 export type TemplateKind = "strength" | "cardio" | "other";
 
@@ -126,6 +128,8 @@ export interface Template {
   kind: TemplateKind;
   /** muscle group -> suggested set count */
   sets: Record<MuscleGroup, number>;
+  /** Activities that belong to a saved day: name -> minutes, 0 for not timed. */
+  activities?: Readonly<Record<string, number>>;
   /**
    * A day the user built on the custom routine. Kept out of the bonus offers on
    * prescribed plans: it belongs to the routine it was created under, not to
@@ -322,40 +326,14 @@ export const DEFAULT_TEMPLATES: readonly Template[] = [
   },
 ] as const;
 
-/** Suggested conditioning for a cardio slot. Free text is always allowed. */
-export const CARDIO_ACTIVITIES = [
-  "Zone 2 cycling",
-  "Rowing intervals",
-  "Incline treadmill walk",
-  "Easy run",
-  "Assault bike",
-  "Stair climber",
-  "Jump rope",
-  "Swim",
-  "Ruck",
-] as const;
-
 export const CARDIO_TEMPLATE_ID = "cardio";
 
 /**
- * Suggestions for "a different workout". Free text is always allowed — this is
- * just a fast path for the common ones.
+ * Nothing new is logged under this. A hike is a custom workout now, on its own
+ * or alongside sets, but notes that say `template: other` keep reading, counting
+ * and showing as they always have, and links that ask for it still open.
  */
-export const DEFAULT_ACTIVITIES = [
-  "Bike ride",
-  "Hike",
-  "Run",
-  "Swim",
-  "Pickleball",
-  "Rock climbing",
-  "Walk",
-  "Yoga",
-  "Sport",
-] as const;
-
 export const OTHER_TEMPLATE_ID = "other";
-
-
 
 export function findTemplate(
   id: string,

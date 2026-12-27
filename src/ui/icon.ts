@@ -27,10 +27,14 @@ const ICONS = {
   add: { name: "plus", nav: false },
   more: { name: "plus", nav: false },
   less: { name: "minus", nav: false },
+  up: { name: "arrow-up", nav: false },
+  down: { name: "arrow-down", nav: false },
+  picked: { name: "check", nav: false },
   // Sits beside a label that already says what the control does.
   expand: { name: "chevron-right", nav: false },
   video: { name: "play", nav: false },
   log: { name: "dumbbell", nav: false },
+  search: { name: "search", nav: false },
 } as const;
 
 export type ControlIcon = keyof typeof ICONS;

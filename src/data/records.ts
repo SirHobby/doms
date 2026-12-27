@@ -6,7 +6,8 @@ import {
   type CivilDate,
   type DateRange,
 } from "./dates";
-import { isTracked, trackedMuscles, type MuscleGroup } from "./muscles";
+import { activitiesOf, activityLabel, type LoggedActivity } from "./activities";
+import { isTracked, partOf, trackedMuscles, type MuscleGroup } from "./muscles";
 import { cumulativeVolume, rangeDates, type MuscleTotal } from "./stats";
 import type { SessionRecord } from "./types";
 
@@ -17,7 +18,10 @@ export const SHORT_LIST = 5;
 export interface NeglectedPart {
   muscle: MuscleGroup;
   label: string;
-  /** Sets inside the range. Can be zero, which is the row most worth seeing. */
+  /**
+   * Sets inside the range, finer body parts included: rear delts are upper back
+   * work. Can be zero, which is the row most worth seeing.
+   */
   sets: number;
   /**
    * Days since it was last trained, whatever the range: a month that has only
@@ -90,31 +94,48 @@ function leastTrained(
   top: readonly MuscleTotal[],
   now: CivilDate,
 ): NeglectedPart[] {
-  const sets = new Map(totals.map((total) => [total.muscle, total.sets]));
+  const worked = wholeParts(totals);
   const taken = new Set(top.map((total) => total.muscle));
 
   // Up to today: a note dated ahead is a plan, and has not ended any gap yet.
   const { from } = rangeDates("all", history, now);
-  const last = new Map(
-    cumulativeVolume(history, { from, to: now }).map((total) => [
-      total.muscle,
-      total.last,
-    ]),
-  );
+  const ever = wholeParts(cumulativeVolume(history, { from, to: now }));
 
   return trackedMuscles()
     .filter((part) => !taken.has(part.id))
     .map((part) => {
-      const trained = last.get(part.id);
+      const trained = ever.get(part.id)?.last;
       return {
         muscle: part.id,
         label: part.label,
-        sets: sets.get(part.id) ?? 0,
+        sets: worked.get(part.id)?.sets ?? 0,
         daysSince: trained ? daysBetween(trained, now) : null,
       };
     })
     .sort((a, b) => a.sets - b.sets || waited(b) - waited(a))
     .slice(0, SHORT_LIST);
+}
+
+/**
+ * Totals with every finer body part added to the one it belongs to.
+ *
+ * Only for asking how a main body part is doing. The finer ones are folded away
+ * here, so nothing that lists or adds up body parts may read this: Top 5 and the
+ * full records use the plain totals, where each set is counted once.
+ */
+function wholeParts(
+  totals: readonly MuscleTotal[],
+): Map<MuscleGroup, { sets: number; last: CivilDate }> {
+  const out = new Map<MuscleGroup, { sets: number; last: CivilDate }>();
+  for (const { muscle, sets, last } of totals) {
+    const whole = partOf(muscle) ?? muscle;
+    const seen = out.get(whole);
+    out.set(whole, {
+      sets: (seen?.sets ?? 0) + sets,
+      last: seen && compareDates(seen.last, last) > 0 ? seen.last : last,
+    });
+  }
+  return out;
 }
 
 /** Never trained is the longest wait there is. */
@@ -123,18 +144,19 @@ function waited(part: NeglectedPart): number {
 }
 
 /**
- * The activities a session records. The one place that knows how they are
- * stored: a note with sets and an activity counts in both halves already, and
- * a note with several activities only has to return them all from here.
+ * The activities a session records, by the name they go by now and each with its
+ * own time: an hour of yoga after a half hour walk is not ninety minutes of both.
  */
-function activitiesIn(session: SessionRecord): string[] {
-  const name = session.activity?.trim();
-  return name ? [name] : [];
+function activitiesIn(session: SessionRecord): LoggedActivity[] {
+  return activitiesOf(session).map(({ name, minutes }) => ({
+    name: activityLabel(name),
+    minutes,
+  }));
 }
 
 /**
- * Every session with an activity, from a cardio slot or a different workout
- * alike, merged so that "Hike" and "hike " are one thing you do.
+ * Every session with an activity, whichever kind of workout it was part of,
+ * merged so that "Hike" and "hike " are one thing you do.
  *
  * Most sessions first, then most recent, then by name.
  */
@@ -146,7 +168,7 @@ function activityTotals(
 
   for (const session of history) {
     if (!isInRange(session.date, within)) continue;
-    for (const label of activitiesIn(session)) {
+    for (const { name: label, minutes } of activitiesIn(session)) {
       const key = label.toLowerCase();
       let total = totals.get(key);
       if (!total) {
@@ -154,9 +176,9 @@ function activityTotals(
         totals.set(key, total);
       }
       total.sessions++;
-      if (session.minutes !== null) {
+      if (minutes !== null) {
         total.timed++;
-        total.minutes += session.minutes;
+        total.minutes += minutes;
       }
       if (compareDates(session.date, total.last) >= 0) {
         total.last = session.date;

@@ -12,7 +12,7 @@ import {
   type DateRange,
 } from "./dates";
 import type { SessionRecord } from "./types";
-import { muscleLabel, muscleRank, type MuscleGroup } from "./muscles";
+import { muscleLabel, muscleRank, partOf, type MuscleGroup } from "./muscles";
 import { computeStreaks, planForWeek, type DeriveOptions } from "./week-state";
 import { trackedTargets } from "./volume";
 
@@ -283,6 +283,9 @@ export interface WeeklySets {
  *
  * The week is scored against the plan it was actually logged under, so switching
  * routines does not retroactively change what this week was asking for.
+ *
+ * A finer body part fills the bar of the one it belongs to, and is then left out
+ * of the list under the bars: the same sets in both would read as done twice.
  */
 export function weeklySets(
   sessions: readonly SessionRecord[],
@@ -303,18 +306,27 @@ export function weeklySets(
   const weekPlan = planForWeek(weekKey, sessions, plan);
   const targets = trackedTargets(weekPlan, templates);
 
+  const targeted = new Set(targets.map((t) => t.muscle));
+  /** Which bar these sets fill, if any. */
+  const barFor = (muscle: MuscleGroup): MuscleGroup | null => {
+    if (targeted.has(muscle)) return muscle;
+    const whole = partOf(muscle);
+    return whole && targeted.has(whole) ? whole : null;
+  };
+
   const tracked: WeeklySetRow[] = targets.map((t) => ({
     muscle: t.muscle,
     label: muscleLabel(t.muscle),
-    done: delivered[t.muscle] ?? 0,
+    done: Object.entries(delivered)
+      .filter(([muscle]) => barFor(muscle) === t.muscle)
+      .reduce((sum, [, sets]) => sum + sets, 0),
     target: t.target,
   }));
 
   // Anything logged that no bar accounts for. Rendering a row per untracked
   // body part regardless would mean twenty empty rows saying nothing.
-  const targeted = new Set(targets.map((t) => t.muscle));
   const extra: WeeklyExtraRow[] = Object.entries(delivered)
-    .filter(([muscle, sets]) => sets > 0 && !targeted.has(muscle))
+    .filter(([muscle, sets]) => sets > 0 && barFor(muscle) === null)
     .map(([muscle, sets]) => ({ muscle, label: muscleLabel(muscle), sets }))
     .sort((a, b) => muscleRank(a.muscle) - muscleRank(b.muscle));
 

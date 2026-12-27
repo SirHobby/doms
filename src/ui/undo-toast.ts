@@ -11,6 +11,8 @@ const DEFAULT_DURATION_MS = 8000;
 
 export interface UndoToastOptions {
   message: string;
+  /** Sits higher, clear of the button pinned to the bottom of a sheet. */
+  raised?: boolean;
   durationMs?: number;
   onUndo: () => void | Promise<void>;
 }
@@ -28,7 +30,14 @@ export class UndoToast extends Component {
   onload(): void {
     const root = this.host.createDiv({ cls: "doms-toast" });
     root.setAttribute("role", "status");
+    root.toggleClass("is-raised", this.options.raised ?? false);
     this.root = root;
+    // The page leaves room for it at the end, or the last thing on it could not
+    // be reached until the line had gone.
+    this.host.addClass("has-toast");
+    this.register(() => {
+      this.host.removeClass("has-toast");
+    });
 
     root.createSpan({ cls: "doms-toast-message", text: this.options.message });
 

@@ -1,6 +1,7 @@
 import type { TFile } from "obsidian";
 import type { CivilDate } from "./dates";
 import type { WeightUnit } from "../settings/units";
+import type { LoggedActivity } from "./activities";
 import type { MuscleGroup, TemplateKind } from "./templates";
 
 /**
@@ -36,8 +37,13 @@ export interface SessionRecord {
   slot: SlotKind;
   sets: Record<MuscleGroup, number>;
   totalSets: number;
-  /** Only set for "other" sessions, e.g. "Hike". */
+  /** What was done instead of, or as well as, sets, e.g. "Hike". */
   activity: string | null;
+  /**
+   * Every activity with its own time, when the note lists several. Read it
+   * through `activitiesOf`, which also covers the notes that have just the one.
+   */
+  activities?: readonly LoggedActivity[];
   /**
    * Weight per set for each main lift. Empty on every session that logged
    * none, which is all of them outside the powerlifting plan.
@@ -58,8 +64,13 @@ export interface SessionRecord {
 export interface CommitInput {
   templateId: string;
   sets: Record<MuscleGroup, number>;
-  /** What the session was, for "other" templates. */
+  /** The one thing done, for a session with a single activity. */
   activity?: string;
+  /**
+   * Everything done: name -> minutes, 0 for not timed. Takes the place of
+   * `activity` and `minutes`, which the store works out from it.
+   */
+  activities?: Readonly<Record<string, number>>;
   /** Resolved from the template by DomsData. */
   kind?: TemplateKind;
   /** Stamped onto the note so history stays true to what was actually run. */

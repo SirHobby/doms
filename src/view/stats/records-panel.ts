@@ -1,4 +1,5 @@
 import { Component } from "obsidian";
+import { formatMinutes } from "../../data/activities";
 import { formatFullDate } from "../../data/dates";
 import type {
   ActivityTotal,
@@ -7,7 +8,6 @@ import type {
 } from "../../data/records";
 import type { MuscleTotal } from "../../data/stats";
 import { renderIcon } from "../../ui/icon";
-import { formatMinutes } from "../week/duration-picker";
 
 export interface RecordsPanelOptions {
   records: TrainingRecords;

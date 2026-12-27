@@ -1,9 +1,10 @@
 import { Component } from "obsidian";
-import { draftTotal, type SessionDraft } from "../../data/drafts";
+import type { SessionDraft } from "../../data/drafts";
 import { templateTotal, type Template } from "../../data/templates";
 import type { SlotState } from "../../data/types";
-import { countSets } from "../../data/muscles";
-import { sessionMeta } from "./session-meta";
+import { shortAmount } from "../../data/workout";
+import { ProgressCard } from "./progress-card";
+import { renderDoneRow } from "./session-meta";
 
 export interface SlotCardOptions {
   slot: SlotState;
@@ -13,18 +14,13 @@ export interface SlotCardOptions {
   /** A session counted but not yet logged, if the user walked away mid-workout. */
   draft?: SessionDraft | null;
   onOpen: (templateId: string) => void;
-  onDiscard?: (draft: SessionDraft) => void;
+  onDiscard: (draft: SessionDraft) => void;
 }
 
 /**
  * One of the required slots. Completed slots collapse to a single line with the
  * day and set total (spec §4.1) — the decision is already made, so it stops
- * taking up space.
- *
- * A slot with a draft against it sits between the two: not done, but not
- * untouched either, and the card has to say so. Otherwise coming back to the
- * week after a set looks identical to never having started, and the honest
- * assumption is that the counting was lost.
+ * taking up space. A slot with a draft against it is a `ProgressCard`.
  */
 export class SlotCard extends Component {
   constructor(
@@ -34,97 +30,66 @@ export class SlotCard extends Component {
     super();
   }
 
-  onload(): void {
-    const { slot, draft } = this.options;
-    if (slot.done) this.renderDone();
-    else if (draft) this.renderInProgress(draft);
-    else this.renderOpen();
-  }
+  override onload(): void {
+    const { slot, draft, template, nudge, onOpen, onDiscard } = this.options;
+    const open = () => {
+      onOpen(slot.templateId);
+    };
 
-  private renderDone(): void {
-    const { slot } = this.options;
-    const session = slot.session;
-
-    const row = this.parent.createDiv({ cls: "doms-slot doms-slot-done" });
-    this.register(() => row.detach());
-
-    row.createSpan({ cls: "doms-slot-check", text: "✓" });
-    row.createSpan({ cls: "doms-slot-name", text: slot.name });
-
-    if (session) {
-      row.createSpan({ cls: "doms-slot-meta", text: sessionMeta(session) });
+    if (slot.done && slot.session) {
+      const row = renderDoneRow(this.parent, {
+        mark: "✓",
+        name: slot.name,
+        session: slot.session,
+      });
+      this.register(() => {
+        row.detach();
+      });
+    } else if (draft) {
+      this.addChild(
+        new ProgressCard(this.parent, { name: slot.name, draft, onContinue: open, onDiscard }),
+      );
+    } else {
+      this.addChild(new OpenCard(this.parent, { name: slot.name, template, nudge, onOpen: open }));
     }
   }
+}
 
-  /**
-   * Continue is the primary action and the whole card taps through to it, so
-   * picking a workout back up costs one tap wherever your thumb lands. Discard
-   * is deliberately small and separate: it throws away work.
-   */
-  private renderInProgress(draft: SessionDraft): void {
-    const { slot } = this.options;
+export interface OpenCardOptions {
+  name: string;
+  template: Template | null;
+  nudge?: string | null;
+  onOpen: () => void;
+}
 
-    const card = this.parent.createDiv({
-      cls: "doms-slot doms-slot-open is-progress",
-    });
-    this.register(() => card.detach());
-
-    card.createSpan({ cls: "doms-slot-name", text: slot.name });
-
-    const total = draftTotal(draft);
-    card.createSpan({
-      cls: "doms-slot-meta",
-      text: total > 0 ? `In progress · ${countSets(total)}` : "In progress",
-    });
-
-    const actions = card.createDiv({ cls: "doms-slot-actions" });
-
-    const resume = actions.createEl("button", {
-      cls: "doms-button doms-button-primary doms-button-small",
-      text: "Continue",
-    });
-    resume.type = "button";
-    this.registerDomEvent(resume, "click", () =>
-      this.options.onOpen(slot.templateId),
-    );
-
-    const discard = actions.createEl("button", {
-      cls: "doms-button doms-button-secondary doms-button-small",
-      text: "Discard",
-    });
-    discard.type = "button";
-    this.registerDomEvent(discard, "click", (event) => {
-      // The card itself resumes; this button must not do both.
-      event.stopPropagation();
-      this.options.onDiscard?.(draft);
-    });
+/**
+ * A workout you can start: its name, how much it is, and nothing else. Used for
+ * prescribed slots, saved days and ready-made ones, which all work the same.
+ */
+export class OpenCard extends Component {
+  constructor(
+    private readonly parent: HTMLElement,
+    private readonly options: OpenCardOptions,
+  ) {
+    super();
   }
 
-  private renderOpen(): void {
-    const { slot, template, nudge } = this.options;
-
-    const card = this.parent.createEl("button", {
-      cls: "doms-slot doms-slot-open",
-    });
+  override onload(): void {
+    const { name, template, nudge = null, onOpen } = this.options;
+    const card = this.parent.createEl("button", { cls: "doms-slot doms-slot-open" });
     card.type = "button";
     card.toggleClass("is-suggested", nudge !== null);
-    this.register(() => card.detach());
+    this.register(() => {
+      card.detach();
+    });
 
-    card.createSpan({ cls: "doms-slot-name", text: slot.name });
+    card.createSpan({ cls: "doms-slot-name", text: name });
+    const amount = template
+      ? shortAmount(templateTotal(template), template.activities)
+      : "";
+    if (amount) card.createSpan({ cls: "doms-slot-meta", text: amount });
+    if (nudge) card.createSpan({ cls: "doms-slot-nudge", text: nudge });
 
-    if (template) {
-      const total = templateTotal(template);
-      if (total > 0) {
-        card.createSpan({ cls: "doms-slot-meta", text: countSets(total) });
-      }
-    }
-
-    if (nudge) {
-      card.createSpan({ cls: "doms-slot-nudge", text: nudge });
-    }
-
-    this.registerDomEvent(card, "click", () =>
-      this.options.onOpen(slot.templateId),
-    );
+    this.registerDomEvent(card, "click", onOpen);
   }
 }

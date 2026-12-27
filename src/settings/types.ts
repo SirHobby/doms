@@ -8,6 +8,8 @@ import {
   DEFAULT_PLAN_ID,
   PLANS,
 } from "../data/plans";
+import type { OwnEntry } from "../data/own";
+import { normalizeOwn } from "../data/own-book";
 import { MAIN_LIFT_IDS } from "../data/templates";
 import type { LiftGoals } from "../data/lifts";
 import {
@@ -89,6 +91,9 @@ export interface DomsSettings {
    * kept when you switch away so switching back does not lose them.
    */
   customDays: CustomDay[];
+  /** Body parts and activities the user added to the lists. See data/own.ts. */
+  customParts: OwnEntry[];
+  customActivities: OwnEntry[];
   /**
    * A routine change agreed but not yet in effect, so a week already in
    * progress finishes under the routine it was started on. Both null when no
@@ -122,6 +127,8 @@ export const DEFAULT_SETTINGS: DomsSettings = {
   weekStart: DEFAULT_WEEK_START,
   customSessions: DEFAULT_CUSTOM_SESSIONS,
   customDays: [],
+  customParts: [],
+  customActivities: [],
   pendingPlanId: null,
   pendingPlanFrom: null,
   weightUnit: DEFAULT_WEIGHT_UNIT,
@@ -171,6 +178,8 @@ export function normalizeSettings(raw: unknown): DomsSettings {
       : DEFAULT_SETTINGS.weekStart,
     customSessions: clampCustomSessions(data.customSessions),
     customDays: normalizeCustomDays(data.customDays),
+    customParts: normalizeOwn(data.customParts, "part"),
+    customActivities: normalizeOwn(data.customActivities, "activity"),
     // Only meaningful as a pair, and only to a plan that still exists — a
     // half-written value must not strand the user on a routine they cannot see.
     pendingPlanId:

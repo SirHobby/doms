@@ -3,6 +3,8 @@ import type { StreakState, WeekState } from "../../data/types";
 
 /** Status line and one pip per target day (spec §4.1). */
 export class WeekSummary extends Component {
+  private lineEl: HTMLElement | null = null;
+
   constructor(
     private readonly parent: HTMLElement,
     private readonly week: WeekState,
@@ -15,8 +17,20 @@ export class WeekSummary extends Component {
     const root = this.parent.createDiv({ cls: "doms-summary" });
     this.register(() => root.detach());
 
-    root.createDiv({ cls: "doms-summary-line", text: this.statusText() });
+    this.lineEl = root.createDiv({
+      cls: "doms-summary-line",
+      text: this.statusText(),
+      attr: { tabindex: "-1" },
+    });
     this.renderPips(root);
+  }
+
+  /**
+   * Where focus lands when a sheet closes. The button that closed it is gone, and
+   * how the week stands is the first thing worth hearing.
+   */
+  focus(): void {
+    this.lineEl?.focus({ preventScroll: true });
   }
 
   private statusText(): string {
