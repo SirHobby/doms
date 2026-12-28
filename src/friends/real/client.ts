@@ -26,6 +26,7 @@ import {
 import { hasNewAnswers } from "../feed";
 import { canSendLater } from "../error-copy";
 import { canonical } from "../friend-id";
+import { fetchesFor, isTimeToLook, looksFor } from "../looks";
 import type {
   Cabinet,
   ClientOptions,
@@ -108,15 +109,10 @@ const NOTHING_HEARD: Heard = { workouts: 0, weights: 0 };
 
 const NOTHING_OWED: Remembered["owed"] = { posts: [], friends: [], requests: [] };
 
-/** The end of a safety number, which both of you can read out. */
-const CHECK_DIGITS = 5;
-
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
 const DAY = 24 * 60 * MINUTE;
 const WEEK_DAYS = 7;
-/** What one account may cost the server in a day. One for you and one per friend, each time. */
-const OBJECTS_A_DAY = 600;
 const FETCHES_A_DAY = 120;
 
 /**
@@ -124,8 +120,9 @@ const FETCHES_A_DAY = 120;
  * next to each other are waiting for the other's request to show up. Longer as the
  * day's allowance goes, so there is always some left for the evening.
  */
-export function spacing(friends: number, fetchedToday: number): number {
-  const allowed = Math.min(FETCHES_A_DAY, Math.floor(OBJECTS_A_DAY / (1 + friends)));
+export function spacing(friends: number, fetchedToday: number, devices = 1): number {
+  const looks = looksFor(friends, devices) * Math.max(1, devices);
+  const allowed = Math.min(FETCHES_A_DAY, fetchesFor(friends) - looks);
   if (fetchedToday < allowed * 0.5) return 4 * SECOND;
   if (fetchedToday < allowed * 0.8) return 2 * MINUTE;
   // Past the end the server would refuse, and say to wait until tomorrow.
@@ -183,8 +180,6 @@ export class RealClient implements FriendsClient {
   private returning = false;
   private requests: readonly FriendRequest[] = [];
   private unreadable: readonly FeedPost[] = [];
-  /** Five digits per account, to tell two people with one name apart. They never change. */
-  private readonly checks = new Map<string, string>();
   /** Found out by a call that was refused, until the server says otherwise. */
   private closed: ClosedPart | null = null;
   private closedAt = 0;
@@ -203,6 +198,8 @@ export class RealClient implements FriendsClient {
   private isHolding = false;
   /** Set while the app goes out of sight: what is held for the undo button may leave. */
   private isLeaving = false;
+  /** When it last looked for news by itself. */
+  private lookedAt = 0;
   /** What was fetched last is known to be out of date. */
   private stale = false;
   /** The account has just come back. What is in its feed is not news. */
@@ -294,7 +291,8 @@ export class RealClient implements FriendsClient {
         closed: closed ? [closed] : [],
       };
     }
-    const seen = view(client, this.requests, this.remembered, this.unreadable, this.outside.now(), this.checks);
+    const lookOf = this.library?.nameSkeleton ?? ((name: string) => name);
+    const seen = view(client, this.requests, this.remembered, this.unreadable, this.outside.now(), lookOf);
     return {
       ...seen,
       sharing: this.sharing,
@@ -364,6 +362,10 @@ export class RealClient implements FriendsClient {
 
   learnKey(mark: string | null): void {
     if (this.hasRead) this.remember({ keyMark: mark });
+  }
+
+  goneMark(): string | null {
+    return this.remembered.goneMark;
   }
 
   private flip(what: keyof Sharing, isOn: boolean, heard: number): void {
@@ -674,16 +676,7 @@ export class RealClient implements FriendsClient {
     const requests = await asking;
     if (!gate.open) return;
     this.requests = requests ?? this.requests;
-    await this.tellApart(client);
     if (this.client === client) this.paint();
-  }
-
-  private async tellApart(client: LibraryClient): Promise<void> {
-    const people = [...client.people(), ...this.requests].map(({ uid }) => uid);
-    for (const uid of [client.uid, ...people]) {
-      if (this.checks.has(uid)) continue;
-      this.checks.set(uid, (await client.safetyNumber(uid)).slice(-CHECK_DIGITS));
-    }
   }
 
   /**
@@ -723,7 +716,8 @@ export class RealClient implements FriendsClient {
     this.letGo();
     this.chosen = {};
     this.heardSince = NOTHING_HEARD;
-    this.remember({ ...nothingRemembered(), leaving });
+    const goneMark = leaving === "done" ? (this.remembered.keyMark ?? this.remembered.goneMark) : null;
+    this.remember({ ...nothingRemembered(), leaving, goneMark });
     this.account = "none";
     this.problem = null;
     this.paint();
@@ -749,17 +743,42 @@ export class RealClient implements FriendsClient {
 
   // --- news -----------------------------------------------------------------
 
-  refresh(): Outcome {
+  refresh(byItself = false): Outcome {
+    if (byItself && !this.mayLook()) return Promise.resolve(OK);
     // Somebody waits for this one, so it may take as long as it needs.
     this.isAsking = false;
-    return this.news();
+    return this.news(byItself);
   }
 
-  private news(): Outcome {
-    this.refreshing ??= this.fetchNews().finally(() => {
+  private news(byItself = false): Outcome {
+    this.refreshing ??= this.fetchNews(byItself).finally(() => {
       this.refreshing = null;
     });
     return this.refreshing;
+  }
+
+  /** Counts it too. On the device, so that opening the app again doesn't start over. */
+  private mayLook(): boolean {
+    const { client } = this;
+    if (!client) return false;
+    const now = this.outside.now();
+    const today = Math.floor(now / DAY);
+    const { day, times } = this.remembered.byItself;
+    const used = day === today ? times : 0;
+    // Since the last try, not only the last that worked, or a server in trouble would
+    // hear from everybody every time they look at their phone.
+    const age = now - Math.max(client.updatedAt, this.lookedAt);
+    if (!isTimeToLook(age, used, looksFor(client.people().length, this.devicesInUse()))) return false;
+    this.lookedAt = now;
+    this.remember({ byItself: { day: today, times: used + 1 } });
+    return true;
+  }
+
+  /** The ones that were on yesterday or today, this one included. A tablet in a drawer needs no share. */
+  private devicesInUse(): number {
+    const yesterday = Math.floor(this.outside.now() / DAY) - 1;
+    const devices = this.client?.devices() ?? [];
+    return Math.max(1, devices.filter((one) => one.isThis || one.lastDay >= yesterday).length);
   }
 
   private isFresh(): boolean {
@@ -771,10 +790,10 @@ export class RealClient implements FriendsClient {
     const now = this.outside.now();
     const today = day === Math.floor(now / DAY) ? times : 0;
     const age = now - client.updatedAt;
-    return age >= 0 && age < spacing(client.people().length, today);
+    return age >= 0 && age < spacing(client.people().length, today, this.devicesInUse());
   }
 
-  private async fetchNews(): Outcome {
+  private async fetchNews(byItself: boolean): Outcome {
     if (this.isFresh()) return OK;
     const news = await this.run((client) => client.sync());
     if (!news.ok) return news;
@@ -783,7 +802,7 @@ export class RealClient implements FriendsClient {
     this.madeWith = null;
     this.problem = null;
     this.closed = null;
-    this.readReport(news.value);
+    this.readReport(news.value, byItself);
     this.paint();
     await this.finishAccepting();
     await this.finishRemoving();
@@ -791,7 +810,7 @@ export class RealClient implements FriendsClient {
     return OK;
   }
 
-  private readReport(report: SyncReport): void {
+  private readReport(report: SyncReport, byItself: boolean): void {
     const now = this.outside.now();
     const bad = new Set(report.problems.filter(({ code }) => code === "post_unreadable").map(({ uid }) => uid));
     this.unreadable = [
@@ -800,6 +819,8 @@ export class RealClient implements FriendsClient {
     ];
     const today = Math.floor(now / DAY);
     const { fetched, replies } = this.remembered;
+    // Looks are counted apart, or they would make whoever presses the button wait longer.
+    const pressed = (fetched.day === today ? fetched.times : 0) + (byItself ? 0 : 1);
     const posts = this.client?.feed() ?? [];
     const here = new Set(posts.map((post) => postId(post.owner, post.id)));
     const known = new Set(
@@ -816,7 +837,7 @@ export class RealClient implements FriendsClient {
       ended: null,
       // Sent along with the news, unless something still did not get through.
       ...(report.unsent === null ? { owed: NOTHING_OWED } : {}),
-      fetched: { day: today, times: fetched.day === today ? fetched.times + 1 : 1 },
+      fetched: { day: today, times: pressed },
       replies: replies.filter((reply) => here.has(reply.post) && !arrived.has(reply.id)),
       seen: this.hasReturned ? [...known] : this.remembered.seen.filter((id) => known.has(id)),
     });
@@ -1099,12 +1120,20 @@ export class RealClient implements FriendsClient {
     // screen had said that it did not work.
     this.stale = true;
     const answers = await this.refresh();
-    if (!answers.ok) return answers;
+    // On a day that is used up the server still takes this one, and nothing else.
+    if (!answers.ok && answers.error.code !== "daily_limit") return answers;
     // Written down first: if the answer is lost, "this account is gone" is what
     // was asked for, and not something to be told about.
     this.remember({ leaving: "asked" });
     await this.writing;
     const result = await this.done((client) => client.deleteAccount());
+    if (!result.ok && result.error.code === "daily_limit") {
+      // Refused before the server could hear of it. The screen says that nothing was
+      // deleted, so it must not happen by itself tomorrow.
+      await this.done((client) => client.keepAccount());
+      this.remember({ leaving: "no" });
+      return result;
+    }
     if (!result.ok && result.error.code !== "account_gone") return result;
     this.startOver();
     return OK;
@@ -1194,15 +1223,6 @@ export class RealClient implements FriendsClient {
 
   clearUnreadableRequests(): Outcome {
     return this.done((client) => client.clearUnreadableRequests());
-  }
-
-  async safetyNumber(id: FriendId): Promise<Result<string>> {
-    const opened = await this.ready();
-    if (!opened.ok) return opened;
-    const { client } = opened.value;
-    const uid = id === this.shown.me?.id ? client.uid : id;
-    // The library puts spaces in it. Where they go is up to the screen.
-    return { ok: true, value: (await client.safetyNumber(uid)).replace(/\s/g, "") };
   }
 
   seeRename(id: FriendId): Outcome {
@@ -1395,13 +1415,18 @@ export class RealClient implements FriendsClient {
     return OK;
   }
 
-  markSeen(): Outcome {
-    const { me, posts } = this.shown;
-    const seen = posts.flatMap(({ id, author, replies, reactions }) =>
-      newsIds({ id, mine: author === me?.id }, replies, reactions),
-    );
+  markSeen(posts: readonly FeedPost[]): Outcome {
+    const { me } = this.shown;
+    const idsOf = (list: readonly FeedPost[]) =>
+      list.flatMap(({ id, author, replies, reactions }) =>
+        newsIds({ id, mine: author === me?.id }, replies, reactions),
+      );
+    // As they were on screen: an answer that came since has not been seen.
     if (this.client && posts.some((post) => post.isNew || hasNewAnswers(post))) {
-      this.remember({ seen });
+      // What is gone from the feed does not have to be remembered any longer.
+      const here = new Set(idsOf(this.shown.posts));
+      const seen = new Set([...this.remembered.seen, ...idsOf(posts)]);
+      this.remember({ seen: [...seen].filter((id) => here.has(id)) });
       this.paint();
     }
     return Promise.resolve(OK);

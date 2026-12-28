@@ -1,26 +1,31 @@
-import { debounce, ItemView, WorkspaceLeaf, type TAbstractFile } from "obsidian";
+import { Component, debounce, ItemView, WorkspaceLeaf, type TAbstractFile } from "obsidian";
 import {
   DEFAULT_TAB,
   DOMS_DISPLAY_NAME,
   DOMS_ICON,
   TabId,
+  tabIds,
   VIEW_TYPE_DOMS,
 } from "../constants";
 import { normalizeRoot } from "../data/paths";
 import type DomsPlugin from "../main";
 import { FriendsTab } from "./friends/friends-tab";
-import { friendsOn } from "./friends/outside";
+import { friendsOn, hasFriendsTab, lookedAround, watchNews } from "./friends/outside";
 import type { Route } from "./friends/page";
 import { TabStrip } from "./tab-strip";
 import { createTab } from "./tabs";
+import { IdeasTab } from "./tabs/ideas-tab";
 import { WeekTab } from "./tabs/week-tab";
 import type { DomsTab } from "./tabs/doms-tab";
+import { wearTheme } from "../ui/theme";
 
 export class DomsView extends ItemView {
   private activeTabId: TabId = DEFAULT_TAB;
   private strip: TabStrip | null = null;
   private tab: DomsTab | null = null;
   private panelHost: HTMLElement | null = null;
+  /** Keeps the number on the Friends tab right. */
+  private news: Component | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -144,23 +149,57 @@ export class DomsView extends ItemView {
     if (this.tab instanceof WeekTab) this.tab.openSession(session);
   }
 
-  /** The Friends page sits behind Stats, so that is the tab that stays lit. */
+  /** On its own tab once Friends is on. Until then joining sits behind Stats. */
   openFriends(route: Route): void {
     const { friends } = this.plugin;
     if (!friends) return;
-    this.mount(
-      "stats",
-      new FriendsTab(friends, route, () => {
-        this.selectTab("stats");
-      }),
-    );
+    const tab = new FriendsTab(friends, route, () => {
+      this.selectTab("stats");
+    });
+    this.mount(tab.id, tab);
     this.contentEl.scrollTop = 0;
+  }
+
+  /**
+   * Friends was turned on or off, here or on another device, or has just loaded. The
+   * strip changes at once. What is open stays open, also halfway through joining,
+   * unless its tab is gone: Rehab moves into Ideas with Friends on, and out again.
+   */
+  friendsSwitched(): void {
+    if (!this.strip) return;
+    this.watchNews();
+    const { tab } = this;
+    const wasAtRehab = tab instanceof IdeasTab && tab.isAtRehab;
+    const areOthers = this.strip.setTabs(this.tabs);
+    if (tab instanceof FriendsTab) {
+      this.activeTabId = tab.moved();
+      this.strip.setActive(this.activeTabId);
+    } else if (this.activeTabId === "rehab" && !this.tabs.includes("rehab")) {
+      this.mountTab("rehab");
+    } else if (tab instanceof IdeasTab && tab.hasRehab === this.tabs.includes("rehab")) {
+      if (wasAtRehab) this.selectTab("rehab");
+      else this.redraw();
+    } else if (areOthers) this.redraw(); // Stats has a card of it.
+  }
+
+  private get tabs(): readonly TabId[] {
+    return tabIds(hasFriendsTab(this.plugin));
+  }
+
+  private watchNews(): void {
+    if (this.news) this.removeChild(this.news);
+    this.news = this.addChild(new Component());
+    this.strip?.setNews(0);
+    watchNews(this.news, this.plugin, this.containerEl, (count) =>
+      this.strip?.setNews(count),
+    );
   }
 
   private build(): void {
     // A setting changed under the Friends page should not throw you out of it,
     // unless the setting was Friends.
     const onFriends = this.tab instanceof FriendsTab && friendsOn(this.plugin);
+    const wasAtRehab = this.tab instanceof IdeasTab && this.tab.isAtRehab;
     this.teardown();
 
     // The variable and theme host is the leaf container, not the scrolling
@@ -172,39 +211,42 @@ export class DomsView extends ItemView {
     const root = this.contentEl;
     root.addClass("doms-content");
 
-    const strip = new TabStrip(root, (id) => this.selectTab(id));
+    const { tabs } = this;
+    const strip = new TabStrip(root, tabs, (id) => this.selectTab(id));
     this.addChild(strip);
     this.strip = strip;
+    this.watchNews();
 
     this.panelHost = root.createDiv({ cls: "doms-panelhost" });
     if (onFriends) this.openFriends({ screen: "home" });
+    else if (this.activeTabId === "friends") this.mountTab("stats");
+    else if (wasAtRehab && tabs.includes("rehab")) this.mountTab("rehab");
     else this.mountTab(this.activeTabId);
   }
 
-  /**
-   * "Inherit" is the absence of the attribute, not a value — that is what keeps
-   * user themes and CSS snippets working untouched (spec §6).
-   */
   private applyAccent(): void {
-    const { accent } = this.plugin.settings;
-    if (accent === "inherit") {
-      this.containerEl.removeAttribute("data-doms-theme");
-    } else {
-      this.containerEl.setAttribute("data-doms-theme", accent);
-    }
+    wearTheme(this.containerEl);
   }
 
   private selectTab(id: TabId): void {
+    if (id === "friends") {
+      if (this.tab instanceof FriendsTab) this.tab.toStart();
+      else this.openFriends({ screen: "home" });
+      return;
+    }
     if (id === this.activeTabId && this.tab && !(this.tab instanceof FriendsTab)) {
       return;
     }
-    this.activeTabId = id;
-    this.mountTab(id);
     this.contentEl.scrollTop = 0;
+    this.mountTab(id);
   }
 
-  private mountTab(id: TabId): void {
-    this.mount(id, createTab(id));
+  /** Rehab is where it is: on a tab of its own, or a section of Ideas. */
+  private mountTab(id: Exclude<TabId, "friends">): void {
+    const isSection = id === "rehab" && !this.tabs.includes("rehab");
+    const tab = createTab(isSection ? "ideas" : id);
+    this.mount(tab.id, tab);
+    if (isSection && tab instanceof IdeasTab) tab.showRehab();
   }
 
   private mount(id: TabId, tab: DomsTab): void {
@@ -215,6 +257,7 @@ export class DomsView extends ItemView {
     }
     this.showTab(tab);
     this.strip?.setActive(id);
+    lookedAround(this.plugin);
   }
 
   private showTab(tab: DomsTab): void {
@@ -248,6 +291,10 @@ export class DomsView extends ItemView {
     if (this.tab) {
       this.removeChild(this.tab);
       this.tab = null;
+    }
+    if (this.news) {
+      this.removeChild(this.news);
+      this.news = null;
     }
     if (this.strip) {
       this.removeChild(this.strip);

@@ -1,6 +1,7 @@
 import { Modal, type App } from "obsidian";
 import { formatShortDate, parseIsoDate } from "../data/dates";
 import type { Plan } from "../data/plans";
+import { wearTheme } from "./theme";
 
 /**
  * What happens to your history when you change routine.
@@ -65,6 +66,7 @@ export class PlanSwitchModal extends Modal {
   onOpen(): void {
     const { contentEl, modalEl } = this;
     modalEl.addClass("doms-view");
+    wearTheme(modalEl);
     modalEl.addClass("doms-plan-switch");
 
     const { from, to, sessionsThisWeek } = this.options;

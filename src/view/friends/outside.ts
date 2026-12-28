@@ -8,6 +8,7 @@ import { Component, Setting } from "obsidian";
 import type { Quote } from "../../data/quotes";
 import type { SessionRecord } from "../../data/types";
 import type { Friends, MyKeyNote } from "../../friends/friends";
+import { whatsNew } from "../../friends/feed";
 import { canShare } from "../../friends/share";
 import type DomsPlugin from "../../main";
 import { Ask } from "./ask";
@@ -26,6 +27,42 @@ function attempt<T>(make: () => T, otherwise: T): T {
 
 export function friendsOn(plugin: DomsPlugin): boolean {
   return attempt(() => plugin.friends?.on === true, false);
+}
+
+/**
+ * Whether Friends has a tab in the strip. By the setting, which is there before
+ * Friends itself is: otherwise Rehab would flash up at every start. When Friends
+ * can't be loaded at all, the tabs are the ones from before there was any.
+ */
+export function hasFriendsTab({ settings, isWithoutFriends }: DomsPlugin): boolean {
+  return settings.friendsEnabled && !isWithoutFriends;
+}
+
+/** `el` is an open D.O.M.S, and `show` hears how much is new in it. */
+export function watchNews(
+  owner: Component,
+  plugin: DomsPlugin,
+  el: HTMLElement,
+  show: (count: number) => void,
+): void {
+  attempt(() => {
+    const { friends } = plugin;
+    if (!friends) return;
+    const count = () => {
+      attempt(() => {
+        const snapshot = friends.client.snapshot();
+        show(friends.on && snapshot.account === "ready" ? whatsNew(snapshot).total : 0);
+      }, undefined);
+    };
+    owner.register(friends.client.subscribe(count));
+    count();
+    friends.showsNews(owner, el);
+  }, undefined);
+}
+
+/** Somebody went to another tab, so they are here. */
+export function lookedAround(plugin: DomsPlugin): void {
+  attempt(() => plugin.friends?.refreshIfOld(), undefined);
 }
 
 /**
@@ -106,6 +143,12 @@ class ShareSwitch extends Component {
     this.register(() => {
       place.detach();
     });
+    // The sheet stays open when Friends is turned off, and this would promise something.
+    this.register(
+      friends.whenTurnedOff(() => {
+        place.detach();
+      }),
+    );
     const paint = () => {
       if (this.shown || friends.client.snapshot().account !== "ready") return;
       this.shown = true;

@@ -23,6 +23,7 @@ import {
   findTemplate,
 } from "../data/templates";
 import type {
+  FriendsSnapshot,
   FeedPost,
   FriendId,
   Highlight,
@@ -33,7 +34,7 @@ import type {
 } from "./client";
 import { formatWeight, type WeightUnit } from "../settings/units";
 import { isOurActivity } from "./names";
-import { displayName, displayText, isEmoji } from "./safe-text";
+import { displayText, isEmoji } from "./safe-text";
 import { isRehab, namesRehab } from "./share";
 
 /** An empty list has neither, which the types only say here. */
@@ -117,71 +118,64 @@ export function hasNewAnswers({ replies, reactions }: FeedPost): boolean {
   return [...replies, ...reactions].some(({ isNew }) => isNew === true);
 }
 
+/** What somebody has not seen or not answered yet. */
+export interface News {
+  posts: number;
+  replies: number;
+  reactions: number;
+  /** Friend requests waiting for an answer. Having seen them is not enough. */
+  requests: number;
+  total: number;
+  /** Who it is from, those who wait for an answer first. */
+  from: Person[];
+}
+
 /**
- * "2 new workouts, 1 new reply", and who it is all from. Null while nobody has
- * answered you: then a friend's latest post says more than a number.
- *
- * Counted from what a snapshot shows, so never from anything you may not see.
+ * The one place where news is counted, for the number on the tab and the words on
+ * Stats. Counted from what a snapshot shows, so never from anything you may not see.
  */
-export function answersToYou(
-  posts: readonly FeedPost[],
-  myId: FriendId | undefined,
-): { text: string; from: FriendId[] } | null {
+export function whatsNew({ me, posts, friends, incoming }: FriendsSnapshot): News {
   const here = posts.filter((post) => post.body.kind !== "removed");
-  const mine = here.filter((post) => post.author === myId);
+  const mine = here.filter((post) => post.author === me?.id);
+  const fresh = here.filter(({ author, isNew }) => author !== me?.id && isNew);
   const replies = mine.flatMap((post) =>
     post.replies.flatMap(({ isNew, author, text }) =>
-      isNew === true && text !== null && author !== null && author !== myId ? [author] : [],
+      isNew === true && text !== null && author !== null && author !== me?.id ? [author] : [],
     ),
   );
   const reactions = mine.flatMap((post) =>
-    post.reactions.flatMap(({ isNew, by }) => (isNew === true && by !== myId ? [by] : [])),
+    post.reactions.flatMap(({ isNew, by }) => (isNew === true && by !== me?.id ? [by] : [])),
   );
-  if (replies.length + reactions.length === 0) return null;
-
-  const fresh = here.filter(({ author, isNew }) => author !== myId && isNew);
-  const post = fresh.every(({ body }) => body.kind === "workout") ? "workout" : "post";
-  const count = (n: number, one: string, more = `${one}s`) =>
-    n === 0 ? [] : [`${n} new ${n === 1 ? one : more}`];
+  // Not one they have accepted, though no answer has come yet: it is not up to them.
+  const requests = incoming.filter((request) => request.state === "open");
+  const ids = new Set([...replies, ...reactions, ...fresh.map(({ author }) => author)]);
+  const count = {
+    posts: fresh.length,
+    replies: replies.length,
+    reactions: reactions.length,
+    requests: requests.length,
+  };
   return {
-    text: [
-      ...count(fresh.length, post),
-      ...count(replies.length, "reply", "replies"),
-      ...count(reactions.length, "reaction"),
-    ].join(", "),
-    from: [...new Set([...replies, ...reactions, ...fresh.map(({ author }) => author)])],
+    ...count,
+    total: count.posts + count.replies + count.reactions + count.requests,
+    from: [...requests, ...[...ids].flatMap((id) => friends.filter((friend) => friend.id === id))],
   };
 }
 
-// --- people -----------------------------------------------------------------
-
-/**
- * A short tag for everybody whose name could be somebody else's on the page.
- *
- * The same name twice is seen here, "alex" and "ＡＬＥＸ" included. Names that only
- * look alike, such as one with a Cyrillic letter in it, are for the client to
- * notice. The tag is the end of their ID, which nobody can choose.
- */
-export function nameTags(
-  people: readonly (Person & { lookalike?: boolean })[],
-): Map<FriendId, string> {
-  const look = ({ name }: Person) =>
-    displayName(name).normalize("NFKC").toLowerCase();
-  const byName = new Map<string, Set<FriendId>>();
-  for (const person of people) {
-    const ids = byName.get(look(person)) ?? new Set<FriendId>();
-    ids.add(person.id);
-    byName.set(look(person), ids);
-  }
-
-  const tags = new Map<FriendId, string>();
-  for (const person of people) {
-    const { id, check, lookalike = false } = person;
-    const isShared = (byName.get(look(person))?.size ?? 0) > 1;
-    if (check !== "" && (lookalike || isShared)) tags.set(id, check);
-  }
-  return tags;
+/** "3 new posts, 1 reply, 1 friend request". Empty when there is nothing. */
+export function newsWords({ posts, replies, reactions, requests }: News): string {
+  const count = (n: number, one: string, more = `${one}s`) =>
+    // No number is left behind at the end of a line.
+    n === 0 ? [] : [`${n}\u00a0${n === 1 ? one : more}`];
+  return [
+    ...count(posts, "new post"),
+    ...count(replies, "reply", "replies"),
+    ...count(reactions, "reaction"),
+    ...count(requests, "friend request"),
+  ].join(", ");
 }
+
+// --- people -----------------------------------------------------------------
 
 /** One of eight colours, always the same one for the same person. */
 export function tintOf(id: FriendId): number {

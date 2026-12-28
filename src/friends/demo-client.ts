@@ -23,11 +23,9 @@ import type {
 } from "./client";
 import { EMPTY_SNAPSHOT, MAX_FRIENDS, RESTORE_STEPS } from "./client";
 import {
-  demoCheck,
   demoDevices,
   demoFriend,
   demoFriends,
-  demoSafetyNumber,
   demoId,
   isoDay,
   ME,
@@ -38,6 +36,7 @@ import {
 import { canSendLater } from "./error-copy";
 import { canonical, checkCharacter, formatFriendId } from "./friend-id";
 import { markOf } from "./key-mark";
+import { isTimeToLook, looksFor } from "./looks";
 import { readMessage } from "./safe-text";
 
 export type Method = Exclude<
@@ -65,9 +64,9 @@ export interface Friendships {
   bc: boolean;
 }
 export const PLAYERS: Record<Player, Person> = {
-  A: { id: demoId(701), name: "Player A", picture: null, check: demoCheck(demoId(701)) },
-  B: { id: demoId(702), name: "Player B", picture: null, check: demoCheck(demoId(702)) },
-  C: { id: demoId(703), name: "Player C", picture: null, check: demoCheck(demoId(703)) },
+  A: { id: demoId(701), name: "Player A", picture: null },
+  B: { id: demoId(702), name: "Player B", picture: null },
+  C: { id: demoId(703), name: "Player C", picture: null },
 };
 
 export class DemoClient implements FriendsClient {
@@ -118,6 +117,7 @@ export class DemoClient implements FriendsClient {
   /** Starts a scenario from a clean, set up account. */
   reset(over: Partial<FriendsSnapshot> = {}): void {
     this.turn++;
+    this.looks = { used: 0, last: 0 };
     this.clearTimers();
     this.failures.clear();
     this.wait = this.usualWait;
@@ -295,7 +295,16 @@ export class DemoClient implements FriendsClient {
     return Promise.resolve(OK);
   }
 
-  refresh(): Outcome {
+  /** How often it looked by itself today, and when last. The tests set these. */
+  looks = { used: 0, last: 0 };
+
+  refresh(byItself = false): Outcome {
+    if (byItself) {
+      const { looks, state } = this;
+      const age = Date.now() - Math.max(state.updatedAt ?? 0, looks.last);
+      if (!isTimeToLook(age, looks.used, looksFor(state.friends.length, 1))) return Promise.resolve(OK);
+      this.looks = { used: looks.used + 1, last: Date.now() };
+    }
     // Offline for one try. Trying again finds the connection back.
     if (this.offline) {
       this.offline = false;
@@ -360,6 +369,11 @@ export class DemoClient implements FriendsClient {
 
   learnKey(mark: string | null): void {
     this.mark = mark;
+  }
+
+  /** Here an answer never gets lost, so there is nothing to find out later. */
+  goneMark(): string | null {
+    return null;
   }
 
   /** Null when it is this account's code, or when the demo takes any. */
@@ -438,10 +452,6 @@ export class DemoClient implements FriendsClient {
   setSharing(change: Partial<Sharing>): Outcome {
     this.change({ sharing: { ...this.state.sharing, ...change } });
     return this.call("setSharing", () => OK);
-  }
-
-  safetyNumber(id: FriendId): Promise<Result<string>> {
-    return this.call<string>("safetyNumber", () => ({ ok: true, value: demoSafetyNumber(id) }));
   }
 
   seeRename(id: FriendId): Outcome {
@@ -665,15 +675,21 @@ export class DemoClient implements FriendsClient {
     });
   }
 
-  markSeen(): Outcome {
+  markSeen(posts: readonly FeedPost[]): Outcome {
     this.calls.push("markSeen");
     this.change({
-      posts: this.state.posts.map((post) => ({
-        ...post,
-        isNew: false,
-        replies: post.replies.map((reply) => ({ ...reply, isNew: false })),
-        reactions: post.reactions.map((reaction) => ({ ...reaction, isNew: false })),
-      })),
+      posts: this.state.posts.map((post) => {
+        const seen = posts.find(({ id }) => id === post.id);
+        if (!seen) return post;
+        const replies = new Set(seen.replies.map(({ id }) => id));
+        const by = new Set(seen.reactions.map((reaction) => reaction.by));
+        return {
+          ...post,
+          isNew: false,
+          replies: post.replies.map((one) => (replies.has(one.id) ? { ...one, isNew: false } : one)),
+          reactions: post.reactions.map((one) => (by.has(one.by) ? { ...one, isNew: false } : one)),
+        };
+      }),
     });
     return Promise.resolve(OK);
   }

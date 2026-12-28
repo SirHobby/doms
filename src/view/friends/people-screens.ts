@@ -8,14 +8,13 @@ import {
   type IncomingRequest,
   type OutgoingRequest,
 } from "../../friends/client";
-import { nameTags } from "../../friends/feed";
 import { formatFriendId, formatTyping, readFriendInput } from "../../friends/friend-id";
 import { renderIcon } from "../../ui/icon";
 import { IdCard } from "./id-card";
 import { Screen, type FriendsPage } from "./page";
 import { avatar, button, personName, ProblemSlot, screenHeader } from "./parts";
 import { Ask } from "./ask";
-import { getNewId, howToTell, lookalikeNote } from "./friend-screens";
+import { getNewId, lookalikeNote } from "./friend-screens";
 
 /** One box for an ID, however it arrives. Nothing is ever sent without a tap. */
 export class AddScreen extends Screen {
@@ -188,13 +187,9 @@ export class RequestsScreen extends Screen {
     const people = [...this.seen.values()].filter(
       (person) => waiting.has(person.id) || this.answered.has(person.id),
     );
-    const tags = nameTags([
-      ...people,
-      ...friends.filter((friend) => !this.seen.has(friend.id)),
-    ]);
     this.renderTop(rows, incoming.length + unreadableRequests);
     for (const person of people) {
-      this.renderIncoming(rows, list, person, tags.get(person.id));
+      this.renderIncoming(rows, list, person);
     }
     if (unreadableRequests > 0) this.renderUnreadable(rows, list, unreadableRequests);
     if (outgoing.length > 0) {
@@ -319,13 +314,12 @@ export class RequestsScreen extends Screen {
     owner: Component,
     list: HTMLElement,
     person: IncomingRequest,
-    tag: string | undefined,
   ): void {
     const row = list.createDiv({ cls: "doms-request" });
     row.dataset.person = person.id;
     const who = row.createDiv({ cls: "doms-request-who" });
     avatar(owner, who, person);
-    personName(who, person, tag);
+    personName(who, person);
     const say = (text: string) => {
       who.createSpan({ cls: "doms-request-state", text });
     };
@@ -337,7 +331,7 @@ export class RequestsScreen extends Screen {
     if (person.lookalike) {
       lookalikeNote(
         row,
-        `This name looks like somebody else you know. ${howToTell(person.check)}`,
+        "Somebody else has a name like this.",
       );
     }
 

@@ -64,6 +64,16 @@ export class WireFailure extends Error {
   }
 }
 
+export interface CallOptions {
+  /** The app's own refresh, not a person. It backs off after a failure. */
+  auto?: boolean;
+  /**
+   * Sent even on a day that is used up. For what cannot wait until tomorrow when
+   * somebody has your phone. The server may still take it, though it refused others.
+   */
+  urgent?: boolean;
+}
+
 const FIRST_RETRY_MS = 30_000;
 const MAX_RETRY_MS = 6 * 3_600_000;
 /** Off by more than this and the workout dates would be wrong as well, so the user has to know. */
@@ -99,13 +109,26 @@ export class Link {
    * `reply` lists exactly what a good answer holds. Throws FriendsError, or
    * WireFailure for the three refusals the caller has to act on itself.
    */
-  async call(op: Op, body: unknown, reply: readonly string[] = [], options: { auto?: boolean } = {}): Promise<Fields> {
+  async call(op: Op, body: unknown, reply: readonly string[] = [], options: CallOptions = {}): Promise<Fields> {
     const now = this.options.now();
+    if (options.urgent === true && now < this.backoff.retryAt && this.backoff.code === "daily_limit") {
+      // However this one ends, the day is used up for everything else, which goes on waiting.
+      const wait = { ...this.backoff };
+      try {
+        return await this.exchange(op, body, reply);
+      } finally {
+        Object.assign(this.backoff, wait);
+      }
+    }
     // Someone tapping "try again" may, at once. Only the app's own retries wait,
     // except when the day's allowance is gone and asking cannot help.
     if (now < this.backoff.retryAt && (options.auto === true || this.backoff.code === "daily_limit")) {
       throw new FriendsError(this.backoff.code, Math.ceil((this.backoff.retryAt - now) / 1000));
     }
+    return this.exchange(op, body, reply);
+  }
+
+  private async exchange(op: Op, body: unknown, reply: readonly string[]): Promise<Fields> {
     let value: unknown;
     try {
       value = await this.once(op, body);

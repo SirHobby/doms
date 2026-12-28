@@ -1,12 +1,12 @@
 /** One friend, the list of them, and everything that ends a friendship. */
 import { Component } from "obsidian";
-import type { Friend, FriendId, FriendsError } from "../../friends/client";
-import { civilDate, liveStats, nameTags, weeks } from "../../friends/feed";
+import type { Friend, FriendsError } from "../../friends/client";
+import { civilDate, liveStats, weeks } from "../../friends/feed";
 import { displayName, setFriendText } from "../../friends/safe-text";
 import { renderIcon } from "../../ui/icon";
 import { MetricCards } from "../stats/metric-cards";
 import { Ask } from "./ask";
-import { everyone, feedCard } from "./feed-card";
+import { feedCard } from "./feed-card";
 import { Screen, type FriendsPage, type Route } from "./page";
 import { avatar, button, personName, ProblemSlot, screenHeader, screenTitle } from "./parts";
 
@@ -60,49 +60,6 @@ export async function getNewId(page: FriendsPage): Promise<void> {
   });
 }
 
-/**
- * One row that opens the number in place. Everything else about who somebody is
- * comes through the server. This does not, if it is read out in person.
- */
-export function numberRow(
-  owner: Component,
-  parent: HTMLElement,
-  page: FriendsPage,
-  { id, label, means }: { id: FriendId; label: string; means: string },
-): void {
-  const row = button(parent, label);
-  row.setAttribute("aria-expanded", "false");
-  const place = parent.createDiv({ cls: "doms-number" });
-  const slot = new ProblemSlot(owner, page, parent.createDiv());
-  const toggle = async () => {
-    slot.show(null);
-    if (place.childElementCount > 0) {
-      place.empty();
-      row.setAttribute("aria-expanded", "false");
-      return;
-    }
-    const result = await page.friends.client.safetyNumber(id);
-    if (!result.ok) {
-      slot.show(result.error, toggle);
-      return;
-    }
-    const digits = place.createDiv({ cls: "doms-number-groups" });
-    for (const group of result.value.match(/\d{5}/g) ?? []) {
-      digits.createSpan({ text: group });
-    }
-    place.createDiv({ cls: "doms-number-means", text: means });
-    row.setAttribute("aria-expanded", "true");
-  };
-  page.taps.on(owner, row, toggle);
-}
-
-/** What to ask them, when a name is not enough to go by. */
-export function howToTell(check: string): string {
-  return check === ""
-    ? "Ask them if it's really them."
-    : `Ask them for “My number” on their profile. It should end in ${check}.`;
-}
-
 /** Why somebody's name should be looked at twice. */
 export function lookalikeNote(parent: HTMLElement, text: string): void {
   const note = parent.createDiv({ cls: "doms-lookalike" });
@@ -127,7 +84,6 @@ export function friendList(
   const editing = mode !== "open";
   const snapshot = page.friends.client.snapshot();
   const today = civilDate(Date.now());
-  const tags = nameTags(everyone(snapshot));
   const rows = snapshot.friends
     .map((friend) => ({
       friend,
@@ -141,7 +97,7 @@ export function friendList(
     row.dataset.person = friend.id;
     avatar(owner, row, friend);
     const words = row.createSpan({ cls: "doms-friends-row-text" });
-    personName(words, friend, tags.get(friend.id));
+    personName(words, friend);
     if (friend.unreachable) {
       words.createSpan({ cls: "doms-friends-row-note", text: "Can't be reached right now" });
     } else if (streak > 0 && mode !== "review") {
@@ -199,7 +155,7 @@ export class FriendScreen extends Screen {
       body.createDiv({ cls: "doms-empty", text: "This person isn't in your friends any more." });
       return;
     }
-    this.renderWho(owner, body, friend, nameTags(everyone(snapshot)).get(friend.id));
+    this.renderWho(owner, body, friend);
 
     if (friend.unreachable) {
       body.createDiv({
@@ -225,11 +181,6 @@ export class FriendScreen extends Screen {
       feedCard(owner, body, this.page, post, { linkAuthor: false });
     }
 
-    numberRow(owner, body, this.page, {
-      id: friend.id,
-      label: "Check it's really them",
-      means: "If your friend sees the same number under “My number”, it's really them.",
-    });
     const slot = new ProblemSlot(owner, this.page, body.createDiv());
     const part = button(body, "Unfriend");
     this.page.taps.on(owner, part, () => {
@@ -250,22 +201,18 @@ export class FriendScreen extends Screen {
     owner: Component,
     body: HTMLElement,
     friend: Friend,
-    tag: string | undefined,
   ): void {
     const head = body.createDiv({ cls: "doms-profile" });
     avatar(owner, head, friend, "doms-avatar-large");
     const words = head.createDiv({ cls: "doms-profile-words" });
-    personName(words, friend, tag, "doms-profile-name");
+    personName(words, friend, "doms-profile-name");
     if (friend.rename) {
       const was = words.createDiv({ cls: "doms-friends-text" });
       was.createSpan({ text: "Was " });
       setFriendText(was.createSpan(), displayName(friend.rename.from));
     }
     if (friend.lookalike) {
-      lookalikeNote(
-        body,
-        `Somebody else you know has a name like this. ${howToTell(friend.check)}`,
-      );
+      lookalikeNote(body, "Somebody else you know has a name like this.");
     }
   }
 }
@@ -285,8 +232,8 @@ export class ReviewScreen extends Screen {
   constructor(
     page: FriendsPage,
     host: HTMLElement,
-    /** Friends was off here before, so that is how it is if this is a mistake. */
-    private readonly wasOff: boolean,
+    /** With `wasOff`, Friends goes off again if this is a mistake. */
+    private readonly route: Extract<Route, { screen: "review" }>,
   ) {
     super(page, host);
   }
@@ -306,11 +253,13 @@ export class ReviewScreen extends Screen {
     this.list = root.createDiv({ cls: "doms-friends-list" });
     this.slot = new ProblemSlot(this, this.page, root.createDiv());
     this.update();
+    const { invite, wasOff } = this.route;
     const right = button(root, "Go on", "primary");
     const go = async () => {
       const result = await this.page.friends.client.confirmFriends();
       this.slot?.show(result.ok ? null : result.error, go);
-      if (result.ok) this.page.restart({ screen: "home" });
+      if (!result.ok) return;
+      this.page.restart(invite === undefined ? { screen: "home" } : { screen: "add", text: invite });
     };
     this.page.taps.on(this, right, go);
     const wrong = button(root, "This isn't me");
@@ -319,8 +268,12 @@ export class ReviewScreen extends Screen {
       const result = await friends.client.forget();
       this.slot?.show(result.ok ? null : result.error, letGo);
       if (!result.ok) return;
-      const hello: Route = { screen: "welcome", isSomebodyElse: true };
-      if (!this.wasOff) {
+      const hello: Route = {
+        screen: "welcome",
+        isSomebodyElse: true,
+        ...(invite === undefined ? {} : { invite }),
+      };
+      if (!wasOff) {
         this.page.restart(hello);
         return;
       }
@@ -340,7 +293,7 @@ export class ReviewScreen extends Screen {
     if (!me) return;
     const head = root.createDiv({ cls: "doms-profile" });
     avatar(this, head, me, "doms-avatar-large");
-    personName(head, me, undefined, "doms-profile-name");
+    personName(head, me, "doms-profile-name");
   }
 
   override update(): void {

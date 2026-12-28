@@ -32,7 +32,7 @@ const MAX_EXAMPLE = 30;
 /** Both are work for the device, and an old phone takes a few seconds over it. */
 const CHECKING = "Checking this device…";
 const MAKING = "Making your ID…";
-const NOBODY: Person = { id: "", name: "You", picture: null, check: "" };
+const NOBODY: Person = { id: "", name: "You", picture: null };
 
 const withInvite = (invite: string | undefined) => (invite === undefined ? {} : { invite });
 
@@ -105,7 +105,9 @@ export class WelcomeScreen extends Screen {
     if (found.length > 0) {
       header.querySelector(".doms-friends-title")?.setText("Welcome back!");
       this.renderFound(root, found);
-    } else if (this.route.isKnown === true) this.page.restart({ screen: "restore" });
+    } else if (this.route.isKnown === true) {
+      this.page.restart({ screen: "restore", ...withInvite(this.route.invite) });
+    }
     else {
       const line = this.renderHello(root);
       this.pointToKey(line, isThere);
@@ -189,9 +191,13 @@ export class WelcomeScreen extends Screen {
     return last;
   }
 
-  private renderFound(root: HTMLElement, keys: readonly FoundKey[]): void {
+  private renderFound(root: HTMLElement, found: readonly FoundKey[]): void {
+    for (const { key } of found) this.page.friends.askedAbout.add(key);
+    // One without an ID never became an account, as far as anybody knows. It is not
+    // brought up next to one that did, and is still offered in the box for the key.
+    const made = found.filter(({ id }) => id !== null);
+    const keys = made.length > 0 ? made : found;
     const only = keys.length === 1 ? keys[0] : undefined;
-    for (const { key } of keys) this.page.friends.askedAbout.add(key);
     const name = only ? displayName(only.name) : "";
     root.createDiv({
       cls: "doms-friends-text doms-join-line",
@@ -239,19 +245,20 @@ export class WelcomeScreen extends Screen {
     // A key that has gone missing means there is an account to bring back.
     const error = ready.ok ? problem : ready.error;
     if (error && to === "restore" && bringsBack(error)) {
-      this.page.go({ screen: "restore" });
+      this.page.go({ screen: "restore", ...withInvite(invite) });
+      return;
+    }
+    // Before saying that the key is missing: it may have come by sync just now.
+    if ((!error || bringsBack(error)) && (await hasNewKey(this.page))) {
+      this.startOver();
       return;
     }
     slot.show(error, again);
     if (error) return;
-    if (account === "none" && (await hasNewKey(this.page))) {
-      this.startOver();
-      return;
-    }
 
     if (account === "restored") {
       await friends.turnOn();
-      this.page.restart({ screen: "review" });
+      this.page.restart({ screen: "review", ...withInvite(invite) });
     } else if (account === "ready") {
       await friends.turnOn();
       this.page.restart(
@@ -406,7 +413,7 @@ export class CreateScreen extends Screen {
     if (this.unmade !== null) {
       root.createDiv({
         cls: "doms-friends-text",
-        text: "So close! Your ID wasn't made last time. One more press and you're in.",
+        text: "So close! Let's finish your ID.",
       });
     }
     const { client } = this.page.friends;
@@ -454,7 +461,10 @@ export class CreateScreen extends Screen {
         !named.ok || !oldEnough,
       );
     }
-    if (field.check.ok) named = field.check;
+    if (field.check.ok) {
+      named = field.check;
+      pictures?.refresh();
+    }
     paint();
 
     const make = async () => {
@@ -726,7 +736,10 @@ export class RestoreScreen extends Screen {
       void this.offer(hint, offers, input);
       whenKeyNoteComes(this, this.page, async () => {
         if (input.value !== "" || this.page.friends.client.snapshot().me) return;
-        if (await hasNewKey(this.page)) this.page.restart({ screen: "welcome", isKnown: true });
+        if (await hasNewKey(this.page)) {
+          const { invite } = this.route;
+          this.page.restart({ screen: "welcome", isKnown: true, ...withInvite(invite) });
+        }
         else await this.offer(hint, offers, input);
       });
     }
@@ -824,6 +837,6 @@ export class RestoreScreen extends Screen {
     const { friends } = this.page;
     const wasOff = !friends.on;
     await friends.turnOn();
-    this.page.restart({ screen: "review", wasOff });
+    this.page.restart({ screen: "review", wasOff, ...withInvite(this.route.invite) });
   }
 }

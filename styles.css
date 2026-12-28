@@ -77,13 +77,535 @@
    default ("inherit") is the absence of that attribute.
    ------------------------------------------------------------------------ */
 
-.doms-view[data-doms-theme="magenta"],
-.doms-widget[data-doms-theme="magenta"] { --doms-accent: #d4537e; }
-.doms-view[data-doms-theme="violet"]  { --doms-accent: #7f77dd; }
-.doms-view[data-doms-theme="teal"]    { --doms-accent: #1d9e75; }
-.doms-view[data-doms-theme="coral"]   { --doms-accent: #d85a30; }
-.doms-view[data-doms-theme="blue"]    { --doms-accent: #378add; }
-.doms-view[data-doms-theme="amber"]   { --doms-accent: #ba7517; }
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="magenta"] { --doms-accent: #d4537e; }
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="violet"] { --doms-accent: #7f77dd; }
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="teal"] { --doms-accent: #1d9e75; }
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="coral"] { --doms-accent: #d85a30; }
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="blue"] { --doms-accent: #378add; }
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="amber"] { --doms-accent: #ba7517; }
+
+/* Its buttons are Obsidian's own, and ask Obsidian for the colour. */
+.doms-confirm:is([data-doms-theme="magenta"], [data-doms-theme="violet"], [data-doms-theme="teal"], [data-doms-theme="coral"], [data-doms-theme="blue"], [data-doms-theme="amber"]) {
+  --interactive-accent: var(--doms-accent);
+  --interactive-accent-hover: var(--doms-accent);
+}
+
+/* --- Whole themes ---------------------------------------------------------
+   Each brings its own page, cards and words, once for dark and once for light,
+   by giving Obsidian's own variables another value inside our hosts. Everything
+   below is drawn from those, so nothing else has to know that there are themes.
+   Popups and widgets are hosts too.
+   ------------------------------------------------------------------------ */
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="neon"] {
+  --doms-two: #2ee6ff;
+  --doms-bg: #18151f;
+  --background-primary: #0d0b13;
+  --background-primary-alt: #18151f;
+  --background-secondary: #18151f;
+  --background-secondary-alt: #231f2d;
+  --background-modifier-border: #332d40;
+  --background-modifier-border-hover: #7f788e;
+  --background-modifier-border-focus: #ff4fb0;
+  --background-modifier-hover: rgba(255,79,176,.10);
+  --background-modifier-form-field: #0d0b13;
+  --interactive-normal: #18151f;
+  --interactive-hover: #231f2d;
+  --interactive-accent: #ff4fb0;
+  --interactive-accent-hover: #ff4fb0;
+  --text-normal: #f5f2fa;
+  --text-muted: #aaa3b8;
+  --text-faint: #7f788e;
+  --text-accent: #ff4fb0;
+  --text-on-accent: #22041a;
+  --text-error: #ff6b7d;
+  --icon-color: #aaa3b8;
+  --color-green: #3df5b0;
+  --color-orange: #ffb454;
+}
+
+.theme-light :is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="neon"] {
+  --doms-two: #0e8fb0;
+  --doms-bg: #ffffff;
+  --background-primary: #fbf3ff;
+  --background-primary-alt: #ffffff;
+  --background-secondary: #ffffff;
+  --background-secondary-alt: #f3e4ff;
+  --background-modifier-border: #dcc3f2;
+  --background-modifier-border-hover: #9179b3;
+  --background-modifier-border-focus: #c8147f;
+  --background-modifier-hover: rgba(200,20,130,.08);
+  --background-modifier-form-field: #fbf3ff;
+  --interactive-normal: #ffffff;
+  --interactive-hover: #f3e4ff;
+  --interactive-accent: #c8147f;
+  --interactive-accent-hover: #c8147f;
+  --text-normal: #2a1148;
+  --text-muted: #553a78;
+  --text-faint: #9179b3;
+  --text-accent: #c8147f;
+  --text-on-accent: #ffffff;
+  --text-error: #c4223b;
+  --icon-color: #553a78;
+  --color-green: #08754c;
+  --color-orange: #b45f06;
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="8bit"] {
+  --doms-two: #9ad14b;
+  --doms-bg: #212124;
+  --background-primary: #161618;
+  --background-primary-alt: #212124;
+  --background-secondary: #212124;
+  --background-secondary-alt: #2c2c30;
+  --background-modifier-border: #3d3d43;
+  --background-modifier-border-hover: #7f7d78;
+  --background-modifier-border-focus: #9ad14b;
+  --background-modifier-hover: rgba(154,209,75,.10);
+  --background-modifier-form-field: #161618;
+  --interactive-normal: #212124;
+  --interactive-hover: #2c2c30;
+  --interactive-accent: #9ad14b;
+  --interactive-accent-hover: #9ad14b;
+  --text-normal: #f0efea;
+  --text-muted: #aba9a3;
+  --text-faint: #7f7d78;
+  --text-accent: #9ad14b;
+  --text-on-accent: #121a06;
+  --text-error: #ff7a6b;
+  --icon-color: #aba9a3;
+  --color-green: #9ad14b;
+  --color-orange: #f0b64a;
+}
+
+.theme-light :is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="8bit"] {
+  --doms-two: #2d3180;
+  --doms-bg: #fbfaf7;
+  --background-primary: #f1efe9;
+  --background-primary-alt: #fbfaf7;
+  --background-secondary: #fbfaf7;
+  --background-secondary-alt: #e5e2d9;
+  --background-modifier-border: #c9c5b9;
+  --background-modifier-border-hover: #86848a;
+  --background-modifier-border-focus: #8e2157;
+  --background-modifier-hover: rgba(142,33,87,.07);
+  --background-modifier-form-field: #f1efe9;
+  --interactive-normal: #fbfaf7;
+  --interactive-hover: #e5e2d9;
+  --interactive-accent: #8e2157;
+  --interactive-accent-hover: #8e2157;
+  --text-normal: #25252c;
+  --text-muted: #5b5a5f;
+  --text-faint: #86848a;
+  --text-accent: #8e2157;
+  --text-on-accent: #ffffff;
+  --text-error: #b3261e;
+  --icon-color: #5b5a5f;
+  --color-green: #2c6e35;
+  --color-orange: #955000;
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="arcade"] {
+  --doms-two: #ffcf3f;
+  --doms-bg: #1b1b21;
+  --background-primary: #101014;
+  --background-primary-alt: #1b1b21;
+  --background-secondary: #1b1b21;
+  --background-secondary-alt: #26262e;
+  --background-modifier-border: #383842;
+  --background-modifier-border-hover: #7a7b86;
+  --background-modifier-border-focus: #5aa0ff;
+  --background-modifier-hover: rgba(90,160,255,.12);
+  --background-modifier-form-field: #101014;
+  --interactive-normal: #1b1b21;
+  --interactive-hover: #26262e;
+  --interactive-accent: #5aa0ff;
+  --interactive-accent-hover: #5aa0ff;
+  --text-normal: #f3f3f5;
+  --text-muted: #a7a8b2;
+  --text-faint: #7a7b86;
+  --text-accent: #5aa0ff;
+  --text-on-accent: #04122b;
+  --text-error: #ff6b5e;
+  --icon-color: #a7a8b2;
+  --color-green: #5fd35f;
+  --color-orange: #ff9f43;
+}
+
+.theme-light :is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="arcade"] {
+  --doms-two: #2456d6;
+  --doms-bg: #ffffff;
+  --background-primary: #f5f6f8;
+  --background-primary-alt: #ffffff;
+  --background-secondary: #ffffff;
+  --background-secondary-alt: #e8eaef;
+  --background-modifier-border: #cdd0d9;
+  --background-modifier-border-hover: #828696;
+  --background-modifier-border-focus: #2456d6;
+  --background-modifier-hover: rgba(36,86,214,.07);
+  --background-modifier-form-field: #f5f6f8;
+  --interactive-normal: #ffffff;
+  --interactive-hover: #e8eaef;
+  --interactive-accent: #2456d6;
+  --interactive-accent-hover: #2456d6;
+  --text-normal: #1b1d26;
+  --text-muted: #535766;
+  --text-faint: #828696;
+  --text-accent: #2456d6;
+  --text-on-accent: #ffffff;
+  --text-error: #c0271d;
+  --icon-color: #535766;
+  --color-green: #1f7a35;
+  --color-orange: #a35200;
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="iron"] {
+  --doms-two: #0d0d0d;
+  --doms-bg: #1a1a1a;
+  --background-primary: #0d0d0d;
+  --background-primary-alt: #1a1a1a;
+  --background-secondary: #1a1a1a;
+  --background-secondary-alt: #262626;
+  --background-modifier-border: #3d3d3d;
+  --background-modifier-border-hover: #84847f;
+  --background-modifier-border-focus: #ffd60a;
+  --background-modifier-hover: rgba(255,214,10,.10);
+  --background-modifier-form-field: #0d0d0d;
+  --interactive-normal: #1a1a1a;
+  --interactive-hover: #262626;
+  --interactive-accent: #ffd60a;
+  --interactive-accent-hover: #ffd60a;
+  --text-normal: #f5f5f3;
+  --text-muted: #b3b3ae;
+  --text-faint: #84847f;
+  --text-accent: #ffd60a;
+  --text-on-accent: #141200;
+  --text-error: #ff6a55;
+  --icon-color: #b3b3ae;
+  --color-green: #b7e34b;
+  --color-orange: #ff9f1c;
+}
+
+.theme-light :is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="iron"] {
+  --doms-two: #ffd60a;
+  --doms-bg: #e8e8e4;
+  --background-primary: #d6d6d2;
+  --background-primary-alt: #e8e8e4;
+  --background-secondary: #e8e8e4;
+  --background-secondary-alt: #c8c8c3;
+  --background-modifier-border: #9b9b95;
+  --background-modifier-border-hover: #6e6e69;
+  --background-modifier-border-focus: #1c1c1c;
+  --background-modifier-hover: rgba(0,0,0,.07);
+  --background-modifier-form-field: #d6d6d2;
+  --interactive-normal: #e8e8e4;
+  --interactive-hover: #c8c8c3;
+  --interactive-accent: #1c1c1c;
+  --interactive-accent-hover: #1c1c1c;
+  --text-normal: #141414;
+  --text-muted: #454542;
+  --text-faint: #6e6e69;
+  --text-accent: #1c1c1c;
+  --text-on-accent: #ffd60a;
+  --text-error: #a3200f;
+  --icon-color: #454542;
+  --color-green: #2d6414;
+  --color-orange: #8a4600;
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="plunge"] {
+  --doms-two: #8ea8ff;
+  --doms-bg: rgba(120,220,255,.07);
+  --background-primary: #04141c;
+  --background-primary-alt: #0d2430;
+  --background-secondary: #0d2430;
+  --background-secondary-alt: #143442;
+  --background-modifier-border: rgba(140,225,255,.20);
+  --background-modifier-border-hover: #6f97a5;
+  --background-modifier-border-focus: #5eead4;
+  --background-modifier-hover: rgba(94,234,212,.12);
+  --background-modifier-form-field: #04141c;
+  --interactive-normal: #0d2430;
+  --interactive-hover: #143442;
+  --interactive-accent: #5eead4;
+  --interactive-accent-hover: #5eead4;
+  --text-normal: #e8f8fc;
+  --text-muted: #b4d3dd;
+  --text-faint: #6f97a5;
+  --text-accent: #5eead4;
+  --text-on-accent: #03211d;
+  --text-error: #ffa3a3;
+  --icon-color: #b4d3dd;
+  --color-green: #6ee7a8;
+  --color-orange: #ffc46b;
+}
+
+.theme-light :is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme][data-doms-theme][data-doms-theme="plunge"] {
+  --doms-two: #2f6fb3;
+  --doms-bg: #ffffff;
+  --background-primary: #f1f7f9;
+  --background-primary-alt: #ffffff;
+  --background-secondary: #ffffff;
+  --background-secondary-alt: #dfecf0;
+  --background-modifier-border: #c0d7de;
+  --background-modifier-border-hover: #728f9a;
+  --background-modifier-border-focus: #0a6274;
+  --background-modifier-hover: rgba(10,98,116,.07);
+  --background-modifier-form-field: #f1f7f9;
+  --interactive-normal: #ffffff;
+  --interactive-hover: #dfecf0;
+  --interactive-accent: #0a6274;
+  --interactive-accent-hover: #0a6274;
+  --text-normal: #0c2a35;
+  --text-muted: #40606c;
+  --text-faint: #728f9a;
+  --text-accent: #0a6274;
+  --text-on-accent: #ffffff;
+  --text-error: #b4232f;
+  --icon-color: #40606c;
+  --color-green: #0b7a4b;
+  --color-orange: #9a5200;
+}
+
+/* The page itself, and a popup, are painted by Obsidian from values it worked out
+   before ours were set. */
+.doms-view:is([data-doms-theme="neon"], [data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"], [data-doms-theme="plunge"]),
+.modal:is([data-doms-theme="neon"], [data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"], [data-doms-theme="plunge"]) {
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+}
+
+/* A popup in the colour of the page needs an edge to be told from it. */
+.modal:is([data-doms-theme="neon"], [data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"], [data-doms-theme="plunge"]) {
+  border: 1px solid var(--background-modifier-border-hover);
+}
+
+.doms-view:is([data-doms-theme="neon"], [data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"], [data-doms-theme="plunge"]) .doms-content {
+  background: var(--doms-page, var(--background-primary));
+}
+
+.doms-view:is([data-doms-theme="neon"], [data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"], [data-doms-theme="plunge"]) .doms-tabstrip {
+  background-color: var(--background-secondary);
+}
+
+.doms-view:is([data-doms-theme="neon"], [data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"], [data-doms-theme="plunge"]) .doms-ascii-art {
+  background-image: var(--doms-banner);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* A quote stands on a dark panel on a light page too, so its mark takes the dark side's colour. */
+.theme-light .doms-view[data-doms-theme="neon"] .doms-quote-mark { color: #ff4fb0; }
+.theme-light .doms-view[data-doms-theme="8bit"] .doms-quote-mark { color: #9ad14b; }
+.theme-light .doms-view[data-doms-theme="arcade"] .doms-quote-mark { color: #5aa0ff; }
+.theme-light .doms-view[data-doms-theme="iron"] .doms-quote-mark { color: #ffd60a; }
+.theme-light .doms-view[data-doms-theme="plunge"] .doms-quote-mark { color: #5eead4; }
+
+/* A calendar day has to be read on every shade of its theme. */
+.theme-light :is(.doms-view, .doms-widget):is([data-doms-theme="neon"], [data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"], [data-doms-theme="plunge"]) :is(.doms-calendar-cell, .doms-widget-cell):not(.is-blank, .is-selected) {
+  background-color: var(--background-secondary-alt);
+}
+
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-text); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"]::before { opacity: 0.84; }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="neon"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"]::before { opacity: 0.53; }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="8bit"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-text); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"]::before { opacity: 0.53; }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"]::before { opacity: 0.83; }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="arcade"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"]::before { opacity: 0.62; }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="iron"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="plunge"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="plunge"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="plunge"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-dark :is(.doms-view, .doms-widget)[data-doms-theme="plunge"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="plunge"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="1"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="plunge"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="2"] { color: var(--doms-text); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="plunge"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="3"] { color: var(--doms-accent-on); }
+.theme-light :is(.doms-view, .doms-widget)[data-doms-theme="plunge"] :is(.doms-calendar-cell, .doms-widget-cell)[data-level="4"] { color: var(--doms-accent-on); }
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="neon"] {
+  --doms-radius: 14px;
+  --doms-banner: linear-gradient(95deg, var(--interactive-accent), #a35bff 52%, var(--doms-two));
+}
+
+.theme-light .doms-view[data-doms-theme="neon"] {
+  --doms-page: radial-gradient(120% 340px at 100% 0, rgba(200, 20, 127, 0.16), transparent),
+    radial-gradient(110% 380px at 0 120px, rgba(14, 143, 176, 0.12), transparent), var(--background-primary);
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm):is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) {
+  --doms-radius: 0px;
+  --font-interface: var(--font-monospace);
+  --doms-banner: linear-gradient(var(--doms-two), var(--doms-two));
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm):is([data-doms-theme="8bit"], [data-doms-theme="arcade"]),
+:is(.doms-view, .doms-widget, .doms-confirm):is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) :is(button, input, textarea, select) {
+  font-family: var(--font-monospace);
+}
+
+/* Nothing is round in a world of square pixels. Only the circle a picture is cut
+   to stays, because that is how friends with another theme will see it. */
+.modal:is([data-doms-theme="8bit"], [data-doms-theme="arcade"])[data-doms-theme],
+:is(.doms-content, .doms-widget, .modal):is([data-doms-theme="8bit"], [data-doms-theme="arcade"])[data-doms-theme][data-doms-theme] :not(.doms-crop-canvas),
+.doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"])[data-doms-theme] .doms-content :not(.doms-crop-canvas) {
+  border-radius: 0;
+}
+
+.theme-dark :is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="arcade"] {
+  --doms-banner: linear-gradient(
+    90deg,
+    #ff5a4f 0 17%,
+    #ff9f43 17% 34%,
+    #ffd23f 34% 50%,
+    #5fd35f 50% 67%,
+    #5aa0ff 67% 84%,
+    #b07bff 84%
+  );
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="iron"] {
+  --doms-radius: 3px;
+  --doms-banner: repeating-linear-gradient(115deg, #ffd60a 0 16px, #ffb700 16px 20px, #ffd60a 20px 36px);
+}
+
+.theme-light :is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="iron"] {
+  --doms-banner: linear-gradient(#141414, #141414);
+}
+
+/* Hazard tape. */
+.doms-view[data-doms-theme="iron"] .doms-tabstrip {
+  border-bottom: 5px solid;
+  border-image: repeating-linear-gradient(115deg, #ffd60a 0 10px, #141414 10px 20px) 5;
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="iron"] :is(.doms-tab, .doms-button, .doms-widget-logbutton, .setting-item-control button) {
+  font-weight: var(--font-bold);
+  text-transform: uppercase;
+}
+
+/* Capitals and typewriter letters are wider, and four tabs have to share the strip:
+   they stop growing sooner. */
+.doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"]) .doms-tabstrip {
+  container-type: inline-size;
+}
+
+.doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"]) .doms-tab {
+  font-size: min(var(--font-ui-small), 4.6vw);
+}
+
+@supports (width: 1cqi) {
+  .doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"], [data-doms-theme="iron"]) .doms-tab {
+    font-size: min(var(--font-ui-small), 4.6cqi);
+  }
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="iron"] .doms-button {
+  --font-ui-small: min(var(--doms-ui-small), 5.8vw);
+  --font-ui-medium: min(var(--doms-ui-medium) * 0.94, 6vw);
+}
+
+.doms-widget[data-doms-theme="iron"] .doms-widget-logtext {
+  font-size: 0.86em;
+}
+
+/* Obsidian's own sizes, kept so that a theme can stop them at what fits a phone. */
+body {
+  --doms-ui-smaller: var(--font-ui-smaller);
+  --doms-ui-small: var(--font-ui-small);
+  --doms-ui-medium: var(--font-ui-medium);
+  --doms-ui-large: var(--font-ui-large);
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm):is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) {
+  --font-ui-smaller: min(var(--doms-ui-smaller), 5.6vw);
+  --font-ui-small: min(var(--doms-ui-small), 7vw);
+  --font-ui-medium: min(var(--doms-ui-medium), 7.6vw);
+  --font-ui-large: min(var(--doms-ui-large), 9vw);
+}
+
+.doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) .doms-content {
+  font-size: min(1em, 7.4vw);
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm):is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) :is(.doms-input, .doms-lift-weight-input, .doms-time-field)::placeholder {
+  font-size: min(var(--doms-ui-small), 5.2vw, 22px);
+}
+
+@supports (width: 1cqi) {
+  :is(.doms-view, .doms-widget, .doms-confirm):is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) :is(.doms-input, .doms-lift-weight-input, .doms-time-field)::placeholder {
+    font-size: min(var(--doms-ui-small), 6vw, 5.2cqi, 22px);
+  }
+}
+
+.doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) .doms-lift-weight-input {
+  padding: 0 2px;
+}
+
+.doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) .doms-video-title {
+  font-size: calc(var(--font-ui-smaller) * 0.94);
+  letter-spacing: -0.05em;
+}
+
+.doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) .doms-day-edit .doms-slot-name {
+  font-size: min(1em, 6.4vw);
+  font-size: min(1em, 7.6cqi);
+}
+
+/* The button that empties the field is only there when there is something in it. */
+.doms-view:is([data-doms-theme="8bit"], [data-doms-theme="arcade"]) .doms-input.doms-search-field:placeholder-shown {
+  padding-right: 6px;
+}
+
+.modal[data-doms-theme="iron"],
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="iron"][data-doms-theme]
+  :is(.doms-calendar-cell, .doms-widget-cell, .doms-chip, .doms-check-box, .setting-item-control button) {
+  border-radius: 3px;
+}
+
+:is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="plunge"] {
+  --doms-radius: 18px;
+  --doms-banner: linear-gradient(100deg, var(--interactive-accent), #63c7ff 50%, var(--doms-two));
+}
+
+.theme-light :is(.doms-view, .doms-widget, .doms-confirm)[data-doms-theme="plunge"] {
+  --doms-banner: linear-gradient(100deg, var(--interactive-accent), var(--doms-two));
+}
+
+.theme-dark .doms-view[data-doms-theme="plunge"] {
+  --doms-page: radial-gradient(130% 420px at 85% -40px, rgba(94, 234, 212, 0.18), transparent),
+    radial-gradient(120% 520px at 0 260px, rgba(142, 168, 255, 0.15), transparent), var(--background-primary);
+}
 
 /* =========================================================================
    Shell
@@ -183,6 +705,30 @@
   .doms-view .doms-tab.is-active:hover {
     color: var(--doms-accent-text);
   }
+}
+
+/* What is new on Friends: a raised number behind the word, which takes no room there,
+   so the word stays where it is. */
+.doms-view .doms-tab-word {
+  position: relative;
+}
+
+.doms-view .doms-tab-news {
+  position: absolute;
+  bottom: 0.55em;
+  left: calc(100% + 2px);
+  color: var(--doms-accent-text);
+  font-size: 0.8em;
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* No room behind the word: above the end of it. */
+.doms-view .doms-tab-word.is-tight .doms-tab-news {
+  right: 0;
+  bottom: calc(50% + 7px);
+  left: auto;
+  font-size: clamp(10px, 0.6em, 12px);
 }
 
 .doms-view .doms-tab:focus-visible {
@@ -1487,6 +2033,19 @@
   display: flex;
   flex-direction: column;
   gap: var(--doms-gap);
+}
+
+/* Rehab at the end of Ideas. Far enough down to be its own thing. */
+.doms-view .doms-rehab-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--doms-gap);
+  padding-top: 20px;
+  border-top: 1px solid var(--doms-border);
+}
+
+.doms-view .doms-rehab-section > .doms-section-title {
+  font-size: var(--font-ui-large);
 }
 
 .doms-view .doms-prompt {
@@ -3994,14 +4553,6 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   overflow-wrap: anywhere;
 }
 
-.doms-view .doms-person-tag {
-  flex: 0 0 auto;
-  color: var(--doms-muted);
-  font-family: var(--font-monospace);
-  font-size: var(--font-ui-smaller);
-  font-weight: var(--font-normal);
-}
-
 /* One line that goes somewhere: requests, a friend, "Share a quote", the card. */
 .doms-view .doms-friends-row {
   display: flex;
@@ -4204,15 +4755,6 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
   }
 }
 
-/* A little wider, a number beside the name still leaves it too little: one face
-   and no arrow then. */
-@container (max-width: 21em) {
-  .doms-view .doms-friends-card:has(.doms-friends-new) .doms-avatar + .doms-avatar,
-  .doms-view .doms-friends-card .doms-friends-new + .doms-icon {
-    display: none;
-  }
-}
-
 .doms-view .doms-friends-card-title {
   color: var(--doms-text);
   font-size: var(--font-ui-medium);
@@ -4222,20 +4764,6 @@ body.is-mobile .doms-widget .doms-widget-logbutton {
 .doms-view .doms-friends-card-line {
   color: var(--doms-muted);
   overflow-wrap: anywhere;
-}
-
-.doms-view .doms-friends-new {
-  flex: 0 0 auto;
-  min-width: 24px;
-  padding: 0 7px;
-  border-radius: 12px;
-  background-color: var(--doms-accent);
-  color: var(--doms-accent-on);
-  font-size: var(--font-ui-smaller);
-  font-weight: var(--font-semibold);
-  font-variant-numeric: tabular-nums;
-  line-height: 24px;
-  text-align: center;
 }
 
 /* --- feed and friends ----------------------------------------------------- */
@@ -4701,6 +5229,11 @@ div.doms-post-author {
 /* Each phone's own emoji, whatever font the theme uses for words. */
 .doms-view .doms-emoji {
   font-family: "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+
+/* The hint in that field is words, and in an emoji font its spaces are as wide as one. */
+.doms-view .doms-emoji::placeholder {
+  font-family: var(--font-interface);
 }
 
 .doms-view .doms-post-footer {
@@ -5359,29 +5892,6 @@ div.doms-post-author {
   display: flex;
   flex-direction: column;
   gap: var(--doms-gap);
-}
-
-/* The number that says who somebody is, in fives to be read out. */
-.doms-view .doms-number:empty {
-  display: none;
-}
-
-.doms-view .doms-number-groups {
-  display: grid;
-  grid-template-columns: repeat(3, max-content);
-  justify-content: center;
-  gap: 6px 2ch;
-  color: var(--doms-text);
-  font-family: var(--font-monospace);
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
-}
-
-.doms-view .doms-number-means {
-  margin-top: 10px;
-  color: var(--doms-text);
-  font-size: var(--font-ui-medium);
-  line-height: 1.45;
 }
 
 /* What is about all of them. */

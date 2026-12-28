@@ -15,6 +15,7 @@ import {
   type WeekDay,
 } from "../data/dates";
 import { iconButton, type ControlIcon } from "./icon";
+import { wearTheme } from "./theme";
 
 export interface DatePickerOptions {
   /** Where the calendar opens, and which cell reads as chosen. */
@@ -65,6 +66,7 @@ export class DatePickerModal extends Modal {
     // Modals render outside the view, so they need the variable host to pick up
     // the plugin's accent.
     modalEl.addClass("doms-view");
+    wearTheme(modalEl);
     modalEl.addClass("doms-datepicker");
 
     this.titleEl.setText("Log for");

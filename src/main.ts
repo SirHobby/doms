@@ -24,6 +24,7 @@ import {
   type Stored,
 } from "./settings/stored";
 import { DomsSettings, normalizeSettings } from "./settings/types";
+import { readThemeFrom, themeChanged } from "./ui/theme";
 import { DomsView } from "./view/doms-view";
 import { cameBack, settingsArrived } from "./view/friends/outside";
 import type { Route } from "./view/friends/page";
@@ -41,6 +42,8 @@ export default class DomsPlugin extends Plugin {
 
   /** Null in a build that has no Friends service, which hides all of it. */
   friends: Friends | null = null;
+  /** Friends could not be loaded, so nothing of it is anywhere to be seen. */
+  isWithoutFriends = false;
 
   /**
    * The data layer. Public so it can be driven from the console before any UI
@@ -77,6 +80,7 @@ export default class DomsPlugin extends Plugin {
     // Labels are needed everywhere a body part is named, notes included, so they
     // are read from the settings as they stand rather than handed around.
     readOwnListsFrom(() => this.settings);
+    readThemeFrom(() => this.settings);
     await this.loadSettings();
     await this.resolvePendingPlan();
 
@@ -444,6 +448,7 @@ export default class DomsPlugin extends Plugin {
 
   /** Push a settings change into every open view without a reload. */
   private refreshViews(): void {
+    themeChanged();
     this.eachView((view) => {
       view.refresh();
     });
@@ -452,8 +457,17 @@ export default class DomsPlugin extends Plugin {
   /** The same, for news that arrived by itself: nothing in use is disturbed. */
   private redrawViews(): void {
     settingsArrived(this);
+    themeChanged();
     this.eachView((view) => {
+      view.friendsSwitched();
       view.redraw();
+    });
+  }
+
+  /** Friends was turned on or off, or is there now, so the tabs may be others. */
+  friendsSwitched(): void {
+    this.eachView((view) => {
+      view.friendsSwitched();
     });
   }
 

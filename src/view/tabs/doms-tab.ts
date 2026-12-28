@@ -62,6 +62,14 @@ export abstract class DomsTab extends Component {
     this.markDrawn();
   }
 
+  /** After its place in the strip changed. What is on it stays as it is. */
+  protected relabel(): void {
+    const { root } = this;
+    if (!root) return;
+    root.id = tabPanelId(this.id);
+    root.setAttribute("aria-labelledby", tabButtonId(this.id));
+  }
+
   /**
    * True when the notes behind this tab no longer match what is on screen, so
    * the view knows to redraw it.

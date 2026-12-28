@@ -56,24 +56,10 @@ export const NAMES = [
   "T",
 ] as const;
 
-/** Five digits, always the same ones for an ID. */
-export function demoCheck(id: FriendId): string {
-  let sum = 7;
-  for (const char of id) sum = (sum * 31 + char.charCodeAt(0)) % 100_000;
-  return String(sum).padStart(5, "0");
-}
-
-/** Thirty of them, ending in the same five. */
-export function demoSafetyNumber(id: FriendId): string {
-  const groups = [1, 2, 3, 4, 5].map((n) => demoCheck(`${n}${id}`));
-  return [...groups, demoCheck(id)].join("");
-}
-
 export const ME: Person = {
   id: demoId(900),
   name: "Alex Demo",
   picture: null,
-  check: demoCheck(demoId(900)),
 };
 
 const STREAKS = [12, 31, 4, 9, 0, 22, 7, 52, 3, 15, 1, 6, 10, 2, 18];
@@ -84,7 +70,6 @@ export function demoFriend(index: number): Friend {
     id: demoId(index),
     name: NAMES[index % NAMES.length] ?? "Demo",
     picture: null,
-    check: demoCheck(demoId(index)),
     stats: {
       weekStreak,
       bestStreak: weekStreak + (index % 4) * 3,
@@ -108,7 +93,6 @@ export const stranger = (
   id: demoId(500 + index),
   name: ["Dana Whitlock", "Maya Okonkwo", "Oskar Nyberg"][index % 3] ?? "Dana Whitlock",
   picture: null,
-  check: demoCheck(demoId(500 + index)),
   state: "open",
   lookalike: false,
   ...over,

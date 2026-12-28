@@ -1,5 +1,6 @@
 import { Modal } from "obsidian";
 import type { FriendsPage } from "./page";
+import { wearTheme } from "../../ui/theme";
 
 export interface Choice {
   label: string;
@@ -39,6 +40,7 @@ export class Ask extends Modal {
     const { title, body = [], choices, cancel = "Cancel" } = this.question;
     // The variables are on .doms-view, and a modal is outside it.
     this.modalEl.addClass("doms-view", "doms-ask");
+    wearTheme(this.modalEl);
     this.titleEl.setText(title);
     for (const line of body) this.contentEl.createEl("p", { text: line });
 

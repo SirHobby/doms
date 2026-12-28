@@ -48,6 +48,8 @@ export interface Remembered {
   keyMark: string | null;
   /** Of the key that was tried last. It is this account's if that turns out to have worked. */
   triedMark: string | null;
+  /** Of the key of the account that was deleted here last. Only a confirmed deletion sets it. */
+  goneMark: string | null;
   /** Posts that left while there was no friend to get them. */
   toNobody: string[];
   /** The numbers sent last and who got them, so the same ones are not sent again. */
@@ -65,8 +67,10 @@ export interface Remembered {
    * server knows better, so it is kept or the old feed would be back on every start.
    */
   ended: "account_gone" | "signed_out" | null;
-  /** How often news was fetched, on which day. */
+  /** How often news was fetched because of something somebody did, on which day. */
   fetched: { day: number; times: number };
+  /** How often it was looked for without anybody pressing anything. */
+  byItself: { day: number; times: number };
 }
 
 export const nothingRemembered = (): Remembered => ({
@@ -82,12 +86,14 @@ export const nothingRemembered = (): Remembered => ({
   yesOf: null,
   keyMark: null,
   triedMark: null,
+  goneMark: null,
   toNobody: [],
   card: null,
   milestone: null,
   leaving: "no",
   ended: null,
   fetched: { day: 0, times: 0 },
+  byItself: { day: 0, times: 0 },
 });
 
 export interface Memory {
@@ -120,7 +126,7 @@ export function readRemembered(text: unknown): Remembered {
     const known = Object.entries(stored).filter(([key, value]) => {
       if (!(key in fresh)) return false;
       const like: unknown = fresh[key as keyof Remembered];
-      if (key === "yesOf" || key === "keyMark" || key === "triedMark") return typeof value === "string";
+      if (key === "yesOf" || key === "keyMark" || key === "triedMark" || key === "goneMark") return typeof value === "string";
       if (like === null) return key === "ended" ? isEnding(value) : typeof value === "object";
       if (key === "leaving") return value === "asked" || value === "done" || value === "forgotten";
       if (key === "owed") return isOwed(value);

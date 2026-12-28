@@ -20,10 +20,14 @@ import {
 
 export type { WeightUnit } from "./units";
 
+/** Whole themes: their own page, cards, words and titles, on dark and on light. */
+export const THEME_PRESETS = ["neon", "8bit", "arcade", "iron", "plunge"] as const;
+
 /**
- * Accent presets from spec §6. "inherit" is the default and is represented as
- * the *absence* of a data-doms-theme attribute, so the user's theme and any CSS
- * snippets keep working untouched.
+ * Accent presets from spec §6: one colour, on whatever theme Obsidian wears.
+ * "inherit" is the default and is represented as the *absence* of a
+ * data-doms-theme attribute, so the user's theme and any CSS snippets keep
+ * working untouched.
  */
 export const ACCENT_PRESETS = [
   "magenta",
@@ -34,12 +38,22 @@ export const ACCENT_PRESETS = [
   "amber",
 ] as const;
 
+export type ThemePreset = (typeof THEME_PRESETS)[number];
+
 export type AccentPreset = (typeof ACCENT_PRESETS)[number];
 
 export type AccentSetting = "inherit" | AccentPreset;
 
-export const ACCENT_LABELS: Record<AccentSetting, string> = {
-  inherit: "Inherit from theme",
+/** What everything of ours is wearing: a whole theme, or else the accent. */
+export type Look = AccentSetting | ThemePreset;
+
+export const LOOK_LABELS: Record<Look, string> = {
+  inherit: "Same as Obsidian",
+  neon: "Neon",
+  "8bit": "8-bit",
+  arcade: "Arcade",
+  iron: "Iron",
+  plunge: "Cold plunge",
   magenta: "Magenta",
   violet: "Violet",
   teal: "Teal",
@@ -74,6 +88,15 @@ export const CELEBRATION_MODE_LABELS: Record<CelebrationMode, string> = {
 export interface DomsSettings {
   /** Appearance */
   accent: AccentSetting;
+  /**
+   * A whole theme, or "" for none, which leaves it to the accent.
+   *
+   * Not one more accent: 0.6.0 and older turn an accent they do not know into
+   * "inherit" and write that back, so one device behind on updates would undo the
+   * choice on all of them. A key they do not know they hand back untouched. For the
+   * same reason a name this version does not know is kept, and only not worn.
+   */
+  theme: string;
   asciiTitles: boolean;
   titleSize: TitleSize;
 
@@ -138,6 +161,7 @@ export interface DomsSettings {
 
 export const DEFAULT_SETTINGS: DomsSettings = {
   accent: "inherit",
+  theme: "",
   asciiTitles: true,
   titleSize: "auto",
   planId: DEFAULT_PLAN_ID,
@@ -159,6 +183,23 @@ export const DEFAULT_SETTINGS: DomsSettings = {
   friendsKeys: {},
   rootFolder: DEFAULT_ROOT_FOLDER,
 };
+
+const isTheme = (name: string): name is ThemePreset =>
+  (THEME_PRESETS as readonly string[]).includes(name);
+
+export function lookOf({ theme, accent }: Pick<DomsSettings, "theme" | "accent">): Look {
+  return isTheme(theme) ? theme : accent;
+}
+
+/** A color takes a theme off. A theme leaves the color for older versions to show. */
+export function wear(settings: DomsSettings, look: Look): void {
+  if (isTheme(look)) {
+    settings.theme = look;
+  } else {
+    settings.theme = "";
+    settings.accent = look;
+  }
+}
 
 export function resolveTitleSize(settings: DomsSettings): ResolvedTitleSize {
   if (settings.titleSize === "auto") {
@@ -209,6 +250,10 @@ export function normalizeSettings(raw: unknown): DomsSettings {
       (ACCENT_PRESETS as readonly unknown[]).includes(accent)
         ? (accent as AccentSetting)
         : DEFAULT_SETTINGS.accent,
+    theme:
+      typeof data.theme === "string" && /^[a-z0-9-]{1,30}$/.test(data.theme)
+        ? data.theme
+        : DEFAULT_SETTINGS.theme,
     asciiTitles:
       typeof data.asciiTitles === "boolean"
         ? data.asciiTitles

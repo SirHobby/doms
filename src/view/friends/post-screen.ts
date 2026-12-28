@@ -2,7 +2,7 @@
 import { Component } from "obsidian";
 import type { FeedPost, Person, Reply } from "../../friends/client";
 import { canSendLater, errorCopy } from "../../friends/error-copy";
-import { last, nameTags, postTime } from "../../friends/feed";
+import { last, postTime } from "../../friends/feed";
 import {
   displayMessage,
   displayName,
@@ -170,7 +170,6 @@ export class PostScreen extends Screen {
     body.createEl("h4", { cls: "doms-field-label", text: "Replies" });
 
     const people = everyone(snapshot);
-    const tags = nameTags(people);
     const list = body.createEl("ul", { cls: "doms-replies" });
     for (const reply of post.replies) {
       if (reply.text === null) {
@@ -181,7 +180,7 @@ export class PostScreen extends Screen {
       if (!author) continue;
       const canRemove =
         this.editing && (mine || reply.author === snapshot.me?.id);
-      this.renderReply(owner, list, post, { ...reply, text: reply.text }, author, tags.get(author.id), canRemove);
+      this.renderReply(owner, list, post, { ...reply, text: reply.text }, author, canRemove);
     }
   }
 
@@ -217,7 +216,6 @@ export class PostScreen extends Screen {
     post: FeedPost,
     reply: Reply & { text: string },
     author: Person,
-    tag: string | undefined,
     canRemove: boolean,
   ): void {
     const { client } = this.page.friends;
@@ -227,7 +225,7 @@ export class PostScreen extends Screen {
     avatar(owner, row, author, "doms-avatar-small");
     const main = row.createDiv({ cls: "doms-reply-main" });
     const line = main.createDiv({ cls: "doms-reply-line" });
-    personName(line, author, tag);
+    personName(line, author);
     line.createSpan({
       cls: "doms-post-when",
       text: {

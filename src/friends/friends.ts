@@ -41,20 +41,10 @@ export type { FoundKey, MyKeyNote };
 /** Something a build can add to the top of the Friends page. */
 export type PageExtra = (host: HTMLElement, page: FriendsPage) => Component;
 
-/**
- * How old news may get before it is asked for without anybody pressing anything.
- *
- * Everybody shares one allowance a day on the server. An app that is left open all
- * day on a computer, and looked at now and then, once used up ten people's worth.
- * So it depends on what can be seen: the feed itself, or only the card on Stats.
- * With neither in sight nothing is asked for at all.
- */
-export const NEWS_AGE = {
-  page: 15 * 60_000,
-  card: 60 * 60_000,
-  /** On Stats, with a request of yours from today or yesterday not answered. */
-  first: 5 * 60_000,
-} as const;
+/** Opening Friends asks for news, though not at every press of its tab. */
+const NEWS_AGE_OPENED = 60_000;
+/** Coming back to the feed from a post. Reading five of them would ask five times. */
+const NEWS_AGE_BACK = 15 * 60_000;
 /** Filling in last month's workouts today is not news. */
 const NEWS_DAYS = 7;
 /** A little longer than the undo button stays up. */
@@ -73,17 +63,17 @@ export class Friends {
   /** For the key of an account from before there were fingerprints. Once is enough. */
   private hasLooked = false;
   private looking: Promise<void> | null = null;
-  /** When it last looked for news by itself. */
-  private lookedAt = 0;
-  /** What shows news right now, though maybe in a tab behind another one. */
-  private readonly showing = new Map<HTMLElement, () => number>();
+  /** The account whose note has been seen to have its ID. */
+  private finished: FriendId | null = null;
+  /** Every open D.O.M.S, though maybe in a tab behind another one. */
+  private readonly views = new Set<HTMLElement>();
   /** Whether the client was last told to run, which the setting can get ahead of. */
   private running = false;
   private starting: Promise<unknown> | null = null;
   private readonly leaving = new Set<() => void>();
 
   constructor(
-    private readonly plugin: DomsPlugin,
+    readonly plugin: DomsPlugin,
     client: FriendsClient,
     readonly pageExtra: PageExtra | null = null,
     answerWithinMs?: number,
@@ -116,6 +106,10 @@ export class Friends {
     this.isWatching = true;
     this.client.subscribe(() => {
       const { account, me } = this.client.snapshot();
+      // Deleted here, and maybe only now it is known that it worked. The note stays then,
+      // but nobody should be welcomed back to an account they have deleted.
+      const gone = this.client.goneMark();
+      if (gone !== null) void this.keys.note(gone, false).catch(() => undefined);
       // Not before they have said that these are all their friends. Until then it may
       // be somebody else's account, and its key one that was put into the vault.
       if (account === "ready" && me) void this.knowKey(me.id).catch(() => undefined);
@@ -143,7 +137,12 @@ export class Friends {
       await this.looking;
     }
     const mark = this.client.keyMark();
-    if (mark !== null) await this.keys.note(mark, true);
+    if (mark === null) return;
+    await this.keys.note(mark, true);
+    const { me } = this.client.snapshot();
+    if (me === null || this.finished === id) return;
+    this.finished = id;
+    await this.keys.finish(mark, me);
   }
 
   private async learnFromNote(id: FriendId): Promise<void> {
@@ -194,6 +193,7 @@ export class Friends {
     if (this.starting) return;
     const start = this.client.start().finally(() => {
       if (this.starting === start) this.starting = null;
+      this.refreshIfOld();
     });
     this.starting = start;
   }
@@ -203,6 +203,7 @@ export class Friends {
     this.plugin.settings.friendsEnabled = true;
     await this.plugin.persistSettings();
     this.run();
+    this.plugin.friendsSwitched();
   }
 
   private halt(): void {
@@ -216,7 +217,14 @@ export class Friends {
   async turnOff(): Promise<void> {
     this.halt();
     this.plugin.settings.friendsEnabled = false;
-    await this.plugin.saveSettings();
+    await this.plugin.persistSettings();
+    this.takeLeave();
+    this.plugin.friendsSwitched();
+  }
+
+  /** The pages of Friends go, and nothing else: a workout that is being logged stays open. */
+  private takeLeave(): void {
+    for (const leave of [...this.leaving]) leave();
   }
 
   /**
@@ -233,10 +241,10 @@ export class Friends {
       return;
     }
     this.halt();
-    for (const leave of [...this.leaving]) leave();
+    this.takeLeave();
   }
 
-  /** `leave` is called if Friends is turned off from another device. */
+  /** `leave` is called when Friends is turned off, here or on another device. */
   whenTurnedOff(leave: () => void): () => void {
     this.leaving.add(leave);
     return () => this.leaving.delete(leave);
@@ -254,35 +262,36 @@ export class Friends {
   }
 
   /**
-   * `el` shows news for as long as `owner` lives, and it may be `age()` old. Coming
-   * to the front of Obsidian's own tabs counts as being looked at again.
+   * `el` is a D.O.M.S for as long as `owner` lives. Coming to the front of Obsidian's
+   * own tabs counts as being looked at again.
    */
-  showsNews(owner: Component, el: HTMLElement, age: () => number): void {
-    this.showing.set(el, age);
+  showsNews(owner: Component, el: HTMLElement): void {
+    this.views.add(el);
     owner.register(() => {
-      this.showing.delete(el);
+      this.views.delete(el);
     });
     owner.registerEvent(
       this.plugin.app.workspace.on("active-leaf-change", () => {
         this.refreshIfOld();
       }),
     );
+    this.refreshIfOld();
   }
 
-  /** Is what can be seen older than it may be? Never, when nothing can. */
-  isOld(): boolean {
-    const ages = [...this.showing].flatMap(([el, age]) => (el.isShown() ? [age()] : []));
-    // Since the last try, not only the last that worked, or a server in trouble
-    // would hear from everybody every time they look at their phone.
-    const last = Math.max(this.client.snapshot().updatedAt ?? 0, this.lookedAt);
-    return Date.now() - last >= Math.min(...ages);
+  /** Whether somebody who opens the feed, or comes back to it from a post, should wait for news. */
+  isDue(isBack: boolean): boolean {
+    const { updatedAt } = this.client.snapshot();
+    return Date.now() - (updatedAt ?? 0) >= (isBack ? NEWS_AGE_BACK : NEWS_AGE_OPENED);
   }
 
-  /** Checks for news, unless that just happened. Quiet about failing. */
+  /**
+   * D.O.M.S came into view, or somebody went to another tab in it. Never by a clock
+   * while nobody does anything. Whether it is time to look is up to the client, which
+   * knows what the day has left. See looks.ts.
+   */
   refreshIfOld(): void {
-    if (!this.on || this.client.snapshot().account !== "ready" || !this.isOld()) return;
-    this.lookedAt = Date.now();
-    void this.client.refresh();
+    if (!this.on || this.client.snapshot().account !== "ready") return;
+    if ([...this.views].some((el) => el.isShown())) void this.client.refresh(true);
   }
 
   /**

@@ -57,5 +57,11 @@ export async function loadFriends(plugin: DomsPlugin): Promise<void> {
     friends.begin();
   } catch {
     plugin.friends = null;
+    plugin.isWithoutFriends = true;
+  }
+  try {
+    plugin.friendsSwitched();
+  } catch {
+    // Only the tabs of a view that is open already. Never a reason not to start.
   }
 }

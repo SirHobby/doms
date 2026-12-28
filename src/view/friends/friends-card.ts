@@ -1,12 +1,11 @@
 import { Component } from "obsidian";
 import { EMPTY_SNAPSHOT, type FriendsSnapshot, type Person } from "../../friends/client";
-import { answersToYou, first, headline, nameTags } from "../../friends/feed";
+import { first, headline, newsWords, whatsNew } from "../../friends/feed";
 import type DomsPlugin from "../../main";
 import { renderIcon } from "../../ui/icon";
 import { everyone } from "./feed-card";
 import { Taps, type Route } from "./page";
 import { ACTION_LABELS, blocksPage, bringsBack, errorCopy } from "../../friends/error-copy";
-import { NEWS_AGE } from "../../friends/friends";
 import { avatar, personName, setPhrase } from "./parts";
 import { unreadableText } from "./people-screens";
 
@@ -46,11 +45,6 @@ export class FriendsCard extends Component {
         this.paint();
       }),
     );
-    // The place is no box, so whether it can be seen is up to what it is in.
-    friends.showsNews(this, this.place.parentElement ?? this.place, () =>
-      hasJustAsked(friends.client.snapshot()) ? NEWS_AGE.first : NEWS_AGE.card,
-    );
-    friends.refreshIfOld();
   }
 
   private paint(): void {
@@ -80,14 +74,24 @@ export class FriendsCard extends Component {
       return;
     }
 
-    const alone = snapshot.friends.length === 0;
-    if (alone && waiting.length === 0) {
-      card.createSpan({ cls: "doms-friends-card-title", text: unreadableText(unreadable) });
-    } else if (alone) this.paintRequests(owner, card, waiting);
-    else this.paintLatest(owner, card, snapshot, waiting.length);
+    const news = whatsNew(snapshot);
+    if (news.total > 0) {
+      this.faces(owner, card, news.from).createSpan({
+        cls: "doms-friends-card-title",
+        text: newsWords(news),
+      });
+    } else if (snapshot.friends.length === 0) {
+      card.createSpan({
+        cls: "doms-friends-card-title",
+        text: unreadable > 0 ? unreadableText(unreadable) : "Checking a friend request",
+      });
+    } else this.paintLatest(owner, card, snapshot);
     renderIcon(card, "expand");
+    // Nothing but requests: straight to where they are answered.
+    const only =
+      news.total > 0 ? news.total === news.requests : snapshot.friends.length === 0;
     this.taps.on(owner, card, () => {
-      this.open(alone ? { screen: "requests" } : { screen: "home" });
+      this.open(only ? { screen: "requests" } : { screen: "home" });
     });
   }
 
@@ -97,75 +101,26 @@ export class FriendsCard extends Component {
     return card.createSpan({ cls: "doms-friends-card-text" });
   }
 
-  private paintRequests(
-    owner: Component,
-    card: HTMLElement,
-    waiting: readonly Person[],
-  ): void {
-    const text = this.faces(owner, card, waiting);
-    text.createSpan({ cls: "doms-friends-card-title", text: requests(waiting.length) });
-  }
-
-  private paintLatest(
-    owner: Component,
-    card: HTMLElement,
-    snapshot: FriendsSnapshot,
-    waiting: number,
-  ): void {
+  /** With nothing new, the last thing anybody shared. */
+  private paintLatest(owner: Component, card: HTMLElement, snapshot: FriendsSnapshot): void {
     const people = everyone(snapshot);
-    const answers = answersToYou(snapshot.posts, snapshot.me?.id);
-    if (answers) {
-      const text = this.faces(owner, card, answers.from.flatMap((id) => people.filter((person) => person.id === id)));
-      // It may take two lines, but no number is left behind at the end of one.
-      const line = answers.text.replace(/(\d) /g, "$1\u00a0");
-      text.createSpan({ cls: "doms-friends-card-title", text: line });
-      if (waiting > 0) text.createSpan({ cls: "doms-friends-card-line", text: requests(waiting) });
-      return;
-    }
     const posts = snapshot.posts.filter(
       (post) => post.author !== snapshot.me?.id && post.body.kind !== "removed",
     );
     const recent = [...new Set(posts.map((post) => post.author))]
       .map((id) => people.find((person) => person.id === id))
       .filter((person) => person !== undefined);
-    const text = this.faces(
-      owner,
-      card,
-      recent.length > 0 ? recent : snapshot.friends,
-    );
+    const text = this.faces(owner, card, recent.length > 0 ? recent : snapshot.friends);
 
     const author = first(recent);
     const latest = posts.find((post) => post.author === author?.id);
-    if (latest && author) {
-      personName(text, author, nameTags(people).get(author.id), "doms-friends-card-title");
-      const line = text.createSpan({ cls: "doms-friends-card-line" });
-      if (waiting > 0) line.setText(requests(waiting));
-      else setPhrase(line, headline(latest));
-    } else {
+    if (!latest || !author) {
       text.createSpan({ cls: "doms-friends-card-title", text: "Nothing new yet" });
-      if (waiting > 0) {
-        text.createSpan({ cls: "doms-friends-card-line", text: requests(waiting) });
-      }
+      return;
     }
-    const fresh = posts.filter((post) => post.isNew).length;
-    if (fresh > 0) {
-      const badge = card.createSpan({ cls: "doms-friends-new", text: String(fresh) });
-      badge.setAttribute("role", "img");
-      badge.setAttribute("aria-label", `${fresh} new`);
-    }
+    personName(text, author, "doms-friends-card-title");
+    setPhrase(text.createSpan({ cls: "doms-friends-card-line" }), headline(latest));
   }
-}
-
-/**
- * Did they accept? Asked often for a day or so and not for as long as a request
- * waits: one that was declined looks the same as one nobody has seen.
- */
-function hasJustAsked({ outgoing }: FriendsSnapshot): boolean {
-  return outgoing.some(({ isRecent, expired }) => isRecent === true && !expired);
-}
-
-function requests(count: number): string {
-  return `${count} friend ${count === 1 ? "request" : "requests"}`;
 }
 
 /**

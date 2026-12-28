@@ -10,7 +10,6 @@ import type {
   FriendId,
   FriendsSnapshot,
   Highlight,
-  IncomingRequest,
   OutgoingRequest,
   PostBody,
   Reply,
@@ -46,8 +45,8 @@ export function view(
   remembered: Remembered,
   unreadable: readonly FeedPost[],
   now: number,
-  /** The end of each person's safety number, by account. */
-  checks: Checks,
+  /** The same for two names that look alike, in whatever letters. The library's own. */
+  lookOf: (name: string) => string,
 ): Omit<FriendsSnapshot, "account" | "restoring" | "problem" | "sharing"> {
   const me = client.me();
   // The screens know you by the ID you give out, and friends by their account:
@@ -57,12 +56,30 @@ export function view(
   const closed = client.paused();
   const known = new Set(friends.map((friend) => friend.uid));
   const { unsend, owed, leaving } = remembered;
+  // Accepted a moment ago, they are on both lists until the next look. Left on this
+  // one they would be warned about for having the name of a friend: their own.
+  const open = requests.filter(({ uid }) => !known.has(uid));
+  const asking = open.map(({ uid, name }) => ({ uid, look: lookOf(name) }));
   return {
-    me: { id: myId, name: me.name, picture: me.picture, check: checks.get(client.uid) ?? "" },
-    friends: friends.map((friend) => friendFrom(client, friend, checks)),
-    // Accepted a moment ago, they are on both lists until the next look. Left on this
-    // one they would be warned about for having the name of a friend: their own.
-    incoming: requests.filter(({ uid }) => !known.has(uid)).map((request) => requestFrom(client, me, request, remembered, checks)),
+    me: { id: myId, name: me.name, picture: me.picture },
+    friends: friends.map((friend) => friendFrom(client, friend)),
+    incoming: open.map(({ uid, name }) => {
+      const look = lookOf(name);
+      return {
+        id: uid,
+        name,
+        // Not sent along with a request. A stranger has no picture here.
+        picture: null,
+        state: remembered.checking.includes(uid) ? "checking" : "open",
+        // Like a friend, like you, like us, or like somebody else who is asking: then
+        // one of the two may only know that the other is about to.
+        lookalike:
+          client.lookalikes(name).length > 0 ||
+          look === lookOf(me.name) ||
+          posesAsUs(name) ||
+          asking.some((other) => other.uid !== uid && other.look === look),
+      };
+    }),
     unreadableRequests: client.unreadableRequests(),
     outgoing: client.outgoing().map((asked) => outgoingFrom(asked, now)),
     posts: [
@@ -80,7 +97,7 @@ export function view(
     // on it then still has to be told why.
     friendsLost: me.friendsLost || (remembered.friendsLost && friends.length === 0),
     updatedAt: client.updatedAt || null,
-    devices: client.devices().map(deviceFrom),
+    devices: client.devices().map((one) => deviceFrom(one, client.updatedAt > 0)),
     closed: closed.flatMap((part): ClosedPart[] =>
       part === "all" ? ["everything"] : part === "replies" ? [] : [part],
     ),
@@ -89,9 +106,7 @@ export function view(
 
 // --- people -----------------------------------------------------------------
 
-type Checks = ReadonlyMap<string, string>;
-
-function friendFrom(client: Client, friend: Library.Person, checks: Checks): Friend {
+function friendFrom(client: Client, friend: Library.Person): Friend {
   const { uid, shown, renamedFrom, wasCalled, lookalike, unreachable } = friend;
   const card = client.cardOf(uid);
   const before = renamedFrom ?? wasCalled;
@@ -99,7 +114,6 @@ function friendFrom(client: Client, friend: Library.Person, checks: Checks): Fri
     id: uid,
     name: shown,
     picture: client.pictureOf(uid),
-    check: checks.get(uid) ?? "",
     stats:
       card?.last == null
         ? null
@@ -120,24 +134,6 @@ const plain = (name: string): string => name.normalize("NFKC").toLowerCase();
 /** "DOMS support" asking for a recovery code must not look like the app talking. */
 const posesAsUs = (name: string): boolean => plain(name).replace(/[^a-z0-9]/g, "").startsWith("doms");
 
-function requestFrom(
-  client: Client,
-  me: Library.Me,
-  { uid, name }: Library.FriendRequest,
-  { checking }: Remembered,
-  checks: Checks,
-): IncomingRequest {
-  return {
-    id: uid,
-    name,
-    // Not sent along with a request. A stranger has no picture here.
-    picture: null,
-    check: checks.get(uid) ?? "",
-    state: checking.includes(uid) ? "checking" : "open",
-    lookalike: client.lookalikes(name).length > 0 || plain(name) === plain(me.name) || posesAsUs(name),
-  };
-}
-
 function outgoingFrom(
   { friendId, day }: { friendId: string; day: number },
   now: number,
@@ -146,11 +142,12 @@ function outgoingFrom(
   return { id: canonical(friendId), expired: age > REQUEST_DAYS, isRecent: age <= 1 };
 }
 
-function deviceFrom({ id, kind, lastDay, isThis }: Library.DeviceView): Device {
+/** Just brought back, only this device is known to be in use. The server has not said when the others were. */
+function deviceFrom({ id, kind, lastDay, isThis }: Library.DeviceView, hasNews: boolean): Device {
   return {
     id,
     kind,
-    lastDay: new Date(lastDay * DAY_MS).toISOString().slice(0, 10),
+    lastDay: isThis || hasNews ? new Date(lastDay * DAY_MS).toISOString().slice(0, 10) : "",
     isThis,
   };
 }

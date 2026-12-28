@@ -30,7 +30,7 @@ import { friendIdFor, idSecrets, parseFriendId, SALT_BYTES, type IdSecrets } fro
 import { openAcceptance, openRequest, sealAcceptance, sealRequest, type FriendRequest, type Introducer } from "./handshake";
 import { isPlainJpeg } from "./jpeg";
 import { DEVICE_CAP, FRIEND_CAP, MAX_ITEMS, MAX_POW_BITS, MINUTE_MS, PLAINTEXT_BYTES, POST_TTL_DAYS, REQUEST_TTL_DAYS, STALE_DAYS, MAX_EPOCH } from "./limits";
-import { checkServer, Link, WireFailure, type LinkOptions } from "./link";
+import { checkServer, Link, WireFailure, type CallOptions, type LinkOptions } from "./link";
 import { newKnowledge, newLocal, newStream, readLocal, writeLocal, type Ended, type GivenUp, type Knowledge, type Local, type Note, type OwnPost } from "./local";
 import { keysCover, noteFits, openNote, sealNote, type NoteContent, type NoteKind } from "./notes";
 import { buildQuote, encodePayload, MAX_COUNTER, privateNames, readPayload, sendable, type BodyPart, type CardPayload, type Highlight, type IsPrivate, type LiftSets, type PostPayload, type QuotePayload, type SharedSets, type SharedTemplate, type StreakPayload, type Unit, type WorkoutPayload } from "./payload";
@@ -535,7 +535,9 @@ export async function restoreAccount(options: ClientOptions, typedCode: string, 
     // Somebody else's account is never overwritten. The same one may be: it holds nothing the code does not bring back.
     if (stored !== null && stored.keys.uid !== found.uid) throw new FriendsError("account_exists");
     const next = await planRekey(options, found, device, { alone: plan.signOutOthers === true, fresh: true, replaces: stored?.keys.device.id ?? null, before: null }, memory);
-    const local: Local = { ...fromShared(next.people), rev: found.rev, joining: next.joining, profileDirty: next.people.profile > 0, friendsLost: next.friendsLost };
+    // Whom the server lets in until the first sync says more. From the backup: a stolen phone can write the list of friends.
+    const devices = [...found.backup.devices.devices.filter((id) => id !== stored?.keys.device.id), device.id].map((id) => ({ id, day: found.today }));
+    const local: Local = { ...fromShared(next.people), devices, rev: found.rev, joining: next.joining, profileDirty: next.people.profile > 0, friendsLost: next.friendsLost };
     if (!(await store(() => cabinet.save(owner, { keys: next.keys, state: writeLocal(local) })))) throw new FriendsError("opened_elsewhere");
     const client = new FriendsClient(options, owner, next.keys, local);
     try {
@@ -675,7 +677,7 @@ export class FriendsClient {
    * Sends the call that made or changed this account until the server has
    * answered it. Before that, nothing else can be right, so everything waits.
    */
-  async #settle(options: { auto?: boolean }): Promise<void> {
+  async #settle(options: CallOptions): Promise<void> {
     const { joining } = this.#state;
     if (joining === null) return;
     try {
@@ -687,6 +689,8 @@ export class FriendsClient {
       throw error;
     }
     this.#state.joining = null;
+    // New keys sign everybody else out, whether or not a sync gets through today to say so.
+    if (joining.adds !== null) this.#state.devices = [{ id: this.#keys.device.id, day: this.#today() }];
     // The answer may be to a second try, with changes from another device in between.
     // So this device claims no version, and the server sends what it has.
     this.#state.rev = 0;
@@ -729,7 +733,7 @@ export class FriendsClient {
     }
   }
 
-  async #rekey({ adds, body }: NonNullable<Local["joining"]>, options: { auto?: boolean }): Promise<void> {
+  async #rekey({ adds, body }: NonNullable<Local["joining"]>, options: CallOptions): Promise<void> {
     let sent = body;
     for (let attempt = 0; ; attempt++) {
       try {
@@ -773,7 +777,7 @@ export class FriendsClient {
       const code = parseRecoveryCode(typedCode);
       if (code === null) throw new FriendsError("recovery_mistyped");
       // An earlier try that was cut off. If it came to nothing, this one starts from the beginning.
-      await this.#settle({}).catch((error: unknown) => {
+      await this.#settle({ urgent: true }).catch((error: unknown) => {
         if (!(error instanceof Refused)) throw error;
       });
       for (let attempt = 0; ; attempt++) {
@@ -792,7 +796,7 @@ export class FriendsClient {
         this.#state.cardVersion = 0;
         await this.#save({ keys: this.#keys });
         try {
-          await this.#settle({});
+          await this.#settle({ urgent: true });
           break;
         } catch (error) {
           if (!(error instanceof Refused) || attempt >= 2) throw error;
@@ -1020,7 +1024,7 @@ export class FriendsClient {
   /** Every call starts here: first the account itself has to be settled. */
   async #ready(options: { auto?: boolean } = {}): Promise<void> {
     if (this.#state.deleting) {
-      await this.#finishDeleting();
+      await this.#finishDeleting(options);
       throw new FriendsError("account_gone");
     }
     await this.#settle(options);
@@ -1220,7 +1224,7 @@ export class FriendsClient {
   }
 
   async #sendEnding({ uid, how, via }: Ended, options: { auto?: boolean }): Promise<void> {
-    await this.#change(
+    const sent = await this.#change(
       "drop",
       (people) => {
         const friend = people.friends.find((item) => item.uid === uid);
@@ -1234,6 +1238,8 @@ export class FriendsClient {
       },
       options,
     );
+    // The server has let go of their request too, but the page read before this still had it.
+    if (sent !== null) this.#dropRequest(uid);
   }
 
   /**
@@ -2297,7 +2303,7 @@ export class FriendsClient {
     return this.#queue(async () => {
       this.#state.deleting = true;
       await this.#save();
-      await this.#finishDeleting();
+      await this.#finishDeleting({ urgent: true });
     });
   }
 
@@ -2309,9 +2315,17 @@ export class FriendsClient {
     });
   }
 
-  async #finishDeleting(): Promise<void> {
+  async #finishDeleting(options: CallOptions): Promise<void> {
+    const { joining } = this.#state;
+    // Until the server has let this device in, it says "no such account" to it, and that would pass for "deleted".
+    // The same words may come back here, when the network delivers a call twice. Only what "delete" is told counts.
+    if (joining?.op === "rekey" && joining.fresh) {
+      await this.#settle(options).catch((error: unknown) => {
+        if (!isCode(error, "account_gone")) throw error;
+      });
+    }
     try {
-      await this.#link.call("delete", {}, ["rev"]);
+      await this.#link.call("delete", {}, ["rev"], options);
     } catch (error) {
       // Gone already, or never there: an earlier answer got lost.
       if (!isCode(error, "account_gone")) throw error;

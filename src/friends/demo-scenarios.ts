@@ -21,7 +21,6 @@ import { OTHER_KEY, PLAYERS, RECOVERY_CODE } from "./demo-client";
 import {
   chat,
   DAY,
-  demoCheck,
   demoDevices,
   demoFriend,
   demoFriends,
@@ -635,7 +634,6 @@ const PEOPLE: Record<string, Scenario> = {
           incoming: Array.from({ length: 17 }, (_, index) => ({
             ...stranger(index),
             id: demoId(580 + index),
-            check: demoCheck(demoId(580 + index)),
             name: `New here ${index + 1}`,
           })),
           unreadableRequests: 3,

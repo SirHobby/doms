@@ -15,5 +15,5 @@ export type { BodyPart, CardPayload, Highlight, Payload, SessionLike, StreakPayl
 export type { DeviceKind } from "./people";
 export { preparePicture, showPicture } from "./picture";
 export { selfCheck } from "./selfcheck";
-export { cleanName, cleanText, CREDIT_LIMITS, FriendText, isEmoji, LABEL_LIMITS, NAME_LIMITS, QUOTE_LIMITS, REPLY_LIMITS } from "./text";
+export { cleanName, cleanText, CREDIT_LIMITS, FriendText, isEmoji, LABEL_LIMITS, NAME_LIMITS, nameSkeleton, QUOTE_LIMITS, REPLY_LIMITS } from "./text";
 export type { DisplayName } from "./text";

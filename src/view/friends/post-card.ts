@@ -39,8 +39,6 @@ import { streakRing } from "./streak-ring";
 export interface PostCardOptions {
   post: FeedPost;
   author: Person;
-  /** Set when somebody else here has the same name. */
-  tag?: string | undefined;
   me: FriendId;
   now: number;
   taps: Taps;
@@ -145,7 +143,7 @@ export class PostCard extends Component {
   }
 
   private renderHeader(root: HTMLElement): void {
-    const { post, author, tag, now, onAuthor, taps } = this.options;
+    const { post, author, now, onAuthor, taps } = this.options;
     const header = root.createDiv({ cls: "doms-post-header" });
 
     let who: HTMLElement;
@@ -160,7 +158,7 @@ export class PostCard extends Component {
     avatar(this, who, author);
     const text = who.createSpan({ cls: "doms-post-who" });
     const line = text.createSpan({ cls: "doms-post-line" });
-    personName(line, author, tag);
+    personName(line, author);
     if (post.body.kind === "quote") {
       line.createSpan({ cls: "doms-post-said", text: "shared a quote" });
     }
@@ -212,8 +210,7 @@ export class PostCard extends Component {
   }
 
   private renderRemoved(root: HTMLElement): void {
-    const { author, tag } = this.options;
-    personName(root, author, tag);
+    personName(root, this.options.author);
     root.createSpan({ text: "removed a post" });
   }
 

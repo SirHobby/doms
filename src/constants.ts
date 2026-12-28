@@ -4,15 +4,22 @@ export const DOMS_ICON = "dumbbell";
 
 export const DOMS_DISPLAY_NAME = "D.O.M.S";
 
-export const TAB_IDS = ["week", "stats", "ideas", "rehab"] as const;
+export type TabId = "week" | "stats" | "ideas" | "rehab" | "friends";
 
-export type TabId = (typeof TAB_IDS)[number];
+/**
+ * With Friends on it takes the place of Rehab, which is then a section of Ideas. Four
+ * either way: a fifth would leave none of them room on a small phone.
+ */
+export function tabIds(hasFriends: boolean): readonly TabId[] {
+  return ["week", "stats", "ideas", hasFriends ? "friends" : "rehab"];
+}
 
 export const TAB_LABELS: Record<TabId, string> = {
   week: "Week",
   stats: "Stats",
   ideas: "Ideas",
   rehab: "Rehab",
+  friends: "Friends",
 };
 
 export const DEFAULT_TAB: TabId = "week";
@@ -24,10 +31,4 @@ export function tabButtonId(id: TabId): string {
 
 export function tabPanelId(id: TabId): string {
   return `doms-panel-${id}`;
-}
-
-export function isTabId(value: unknown): value is TabId {
-  return (
-    typeof value === "string" && (TAB_IDS as readonly string[]).includes(value)
-  );
 }

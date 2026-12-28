@@ -1,4 +1,5 @@
 import { App, Modal, Setting } from "obsidian";
+import { wearTheme } from "./theme";
 
 export interface ConfirmOptions {
   title: string;
@@ -21,6 +22,7 @@ export class ConfirmModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     this.modalEl.addClass("doms-confirm");
+    wearTheme(this.modalEl);
     this.titleEl.setText(this.options.title);
 
     for (const paragraph of this.options.body) {

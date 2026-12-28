@@ -171,6 +171,9 @@ export class KeyNotes {
     const book = this.book.read();
     const all = new Set((await this.all()).flatMap((note) => (note.id === id && note.mark ? [note.mark] : [])));
     const known = [...all].filter((mark) => book[mark] === true);
+    // The settings know keys, and none of these. So this device has forgotten its own,
+    // which one failed read is enough for, and what is in the note was put there.
+    if (known.length === 0 && Object.values(book).includes(true)) return null;
     const [mark, another] = known.length > 0 ? known : [...all];
     return another === undefined ? (mark ?? null) : null;
   }
@@ -241,6 +244,17 @@ export class KeyNotes {
   async describe(key: string, owner: KeyOwner): Promise<void> {
     const note = (await this.all()).find((one) => one.key === key);
     if (note) await this.rewrite(note, owner);
+  }
+
+  /**
+   * Joining was cut off after the account was made and before its ID was in the note.
+   * The connection has finished it since, and the note says so now. Not where somebody
+   * has been in it: a line that was taken out stays out.
+   */
+  async finish(mark: string, me: KeyOwner): Promise<void> {
+    for (const note of await this.all()) {
+      if (note.mark === mark && note.id === null && note.isAsWritten) await this.rewrite(note, me);
+    }
   }
 
   /** After a new name or a new ID. Only in a note with this account's own key. */

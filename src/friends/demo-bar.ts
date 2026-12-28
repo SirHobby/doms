@@ -82,6 +82,7 @@ export class DemoBar extends Component {
     plugin.settings.friendsEnabled = found.scenario.off !== true;
     plugin.settings.friendsRepliesExplained = false;
     await plugin.persistSettings();
+    plugin.friendsSwitched();
     await this.putNotes(found.scenario);
     const where = found.scenario.show(this.demo);
     if (where === "stats") {
@@ -89,7 +90,8 @@ export class DemoBar extends Component {
       // Leaving the feed marks everything as seen, this example too.
       found.scenario.show(this.demo);
     } else if (where === "week") void plugin.quickLog("push");
-    else this.page.restart(where);
+    // A copy: a page keeps in it which half of it was open.
+    else this.page.restart({ ...where });
     this.renderPlayers();
     this.demo.client.shown++;
   }

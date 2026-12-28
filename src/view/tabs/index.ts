@@ -6,7 +6,7 @@ import { StatsTab } from "./stats-tab";
 import { WeekTab } from "./week-tab";
 
 /** One tab instance is alive at a time; the view discards it on switch. */
-export function createTab(id: TabId): DomsTab {
+export function createTab(id: Exclude<TabId, "friends">): DomsTab {
   switch (id) {
     case "week":
       return new WeekTab();

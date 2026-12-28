@@ -93,11 +93,6 @@ export interface Person {
    * no friend can make this device fetch something.
    */
   picture: Uint8Array | null;
-  /**
-   * Five digits that say who this is, for when two names look alike. The same on
-   * their own profile as here. Empty while it is not known.
-   */
-  check: string;
 }
 
 export interface TrainingStats {
@@ -267,7 +262,7 @@ export interface Device {
   id: string;
   /** Null when it has not said what it is. */
   kind: "computer" | "phone" | "tablet" | null;
-  /** The day, "2026-12-26". The server keeps no time of day. */
+  /** The day, "2026-12-26". The server keeps no time of day. Empty while it is not known. */
   lastDay: string;
   isThis: boolean;
 }
@@ -400,7 +395,8 @@ export interface FriendsClient {
   start(): Outcome;
   /** Stops everything in flight. The account stays, ready for next time. */
   stop(): Outcome;
-  refresh(): Outcome;
+  /** `byItself` when nobody pressed anything. Then it only asks when it is time to. */
+  refresh(byItself?: boolean): Outcome;
 
   /**
    * A key for an account that does not exist yet. Only made: the client neither
@@ -437,6 +433,8 @@ export interface FriendsClient {
   keyMark(): string | null;
   /** For one of those: which key it is, once that is clear. Null empties it. */
   learnKey(mark: string | null): void;
+  /** The fingerprint of the key of the account that was deleted here last, until there is a new one. */
+  goneMark(): string | null;
   /** Every device but this one. Each needs the recovery key to come back. */
   /** Takes the recovery key: what a device can do by itself, so can a thief. */
   signOutOthers(recoveryCode: string): Outcome;
@@ -459,11 +457,6 @@ export interface FriendsClient {
   declineRequest(id: FriendId): Outcome;
   clearUnreadableRequests(): Outcome;
   /**
-   * Thirty digits that say who somebody is. The same on both devices, unless
-   * somebody else is in between. For yourself, ask with your own `me.id`.
-   */
-  safetyNumber(id: FriendId): Promise<Result<string>>;
-  /**
    * In the snapshot before this returns, so the next workout goes by it, even if it
    * then can't be stored. Works without an account, and stays when one is made.
    */
@@ -484,7 +477,7 @@ export interface FriendsClient {
    * and finished later, which still counts as ok.
    */
   removePost(postId: string): Outcome;
-  markSeen(): Outcome;
+  markSeen(posts: readonly FeedPost[]): Outcome;
 
   /** Replaces your reaction to a post, or takes it back with null. */
   react(postId: string, emoji: string | null): Outcome;

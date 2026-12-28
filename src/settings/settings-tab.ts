@@ -32,13 +32,16 @@ import { ConfirmModal } from "../ui/confirm-modal";
 import { PlanSwitchModal } from "../ui/plan-switch-modal";
 import { addFriendsSetting } from "../view/friends/outside";
 import {
-  ACCENT_LABELS,
+  LOOK_LABELS,
+  Look,
   ACCENT_PRESETS,
-  AccentSetting,
+  THEME_PRESETS,
+  lookOf,
   CELEBRATION_MODE_LABELS,
   CelebrationMode,
   TITLE_SIZE_LABELS,
   TitleSize,
+  wear,
 } from "./types";
 import { isWeightUnit, parseWeight, WEIGHT_UNIT_LABELS, WEIGHT_UNITS } from "./units";
 
@@ -404,17 +407,23 @@ export class DomsSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Appearance").setHeading();
 
     new Setting(containerEl)
-      .setName("Accent color")
+      .setName("Theme")
       .setDesc(this.accentDesc())
       .addDropdown((dropdown) => {
-        dropdown.addOption("inherit", ACCENT_LABELS.inherit);
-        for (const preset of ACCENT_PRESETS) {
-          dropdown.addOption(preset, ACCENT_LABELS[preset]);
+        dropdown.addOption("inherit", LOOK_LABELS.inherit);
+        for (const [label, presets] of [
+          ["Themes", THEME_PRESETS],
+          ["Just a color", ACCENT_PRESETS],
+        ] as const) {
+          const group = dropdown.selectEl.createEl("optgroup", { attr: { label } });
+          for (const preset of presets) {
+            group.createEl("option", { value: preset, text: LOOK_LABELS[preset] });
+          }
         }
         dropdown
-          .setValue(this.plugin.settings.accent)
+          .setValue(lookOf(this.plugin.settings))
           .onChange(async (value) => {
-            this.plugin.settings.accent = value as AccentSetting;
+            wear(this.plugin.settings, value as Look);
             await this.plugin.saveSettings();
           });
       });
@@ -623,7 +632,7 @@ export class DomsSettingTab extends PluginSettingTab {
   private accentDesc(): DocumentFragment {
     const frag = new DocumentFragment();
     frag.appendText(
-      "Inherit uses your theme's accent and is the default. Presets are scoped to the plugin and cannot leak into the rest of your vault. To set your own, target ",
+      "Every theme follows light and dark mode, and only changes D.O.M.S. To set your own color, target ",
     );
     frag.createEl("code", { text: ".doms-view { --doms-accent: … }" });
     frag.appendText(" in a CSS snippet.");

@@ -1,7 +1,8 @@
 import type { TabId } from "../../constants";
+import type { FeedPost } from "../../friends/client";
 import type { ErrorAction } from "../../friends/error-copy";
 import { last } from "../../friends/feed";
-import { NEWS_AGE, type Friends } from "../../friends/friends";
+import type { Friends } from "../../friends/friends";
 import { PLUGIN_UPDATE_URL } from "../../friends/links";
 import type DomsPlugin from "../../main";
 import type { AsciiKey } from "../../ui/ascii-fonts";
@@ -17,6 +18,7 @@ import {
   WelcomeScreen,
 } from "./join-screens";
 import { MeScreen, QuoteScreen } from "./me-screens";
+import { hasFriendsTab } from "./outside";
 import { Taps, type FriendsPage, type Route, type Screen } from "./page";
 import { copyText, mountSafely, Problem, unmountSafely } from "./parts";
 import { AddScreen, RequestsScreen } from "./people-screens";
@@ -28,13 +30,16 @@ interface Step {
 }
 
 /**
- * The Friends page.
+ * The Friends page, on a tab of its own.
  *
- * Not a fifth tab: it sits behind Stats, which stays lit in the strip, and the
- * way out leads back there. It borrows DomsTab for the banner and the panel.
+ * Until Friends is on there is no such tab. Joining then sits behind Stats, which
+ * stays lit in the strip, and the way out leads back there. Once somebody is in, the
+ * page they are on becomes the tab.
  */
 export class FriendsTab extends DomsTab implements FriendsPage {
-  readonly id: TabId = "stats";
+  get id(): TabId {
+    return hasFriendsTab(this.friends.plugin) ? "friends" : "stats";
+  }
   readonly heading = "Friends";
   readonly asciiKey: AsciiKey = "FRIENDS";
   readonly taps = new Taps();
@@ -43,7 +48,9 @@ export class FriendsTab extends DomsTab implements FriendsPage {
   private screen: Screen | null = null;
   /** Where Back goes, oldest first. The last one is on screen. */
   private trail: Step[] = [];
-  private sawFeed = false;
+  private readonly drawn = new Map<HTMLElement, FeedPost>();
+  /** Posts as they were when they could last be seen, so without what came since. */
+  private readonly read = new Map<string, FeedPost>();
 
   constructor(
     readonly friends: Friends,
@@ -65,6 +72,28 @@ export class FriendsTab extends DomsTab implements FriendsPage {
     return true;
   }
 
+  /** Friends was turned on or off under it. Says which tab it is on now. */
+  moved(): TabId {
+    this.relabel();
+    return this.id;
+  }
+
+  /** Its tab was pressed while it is open: back to the feed, or up to the top of it. */
+  toStart(): void {
+    if (last(this.trail)?.route.screen !== "home") {
+      this.restart({ screen: "home" });
+      return;
+    }
+    const { scroller } = this;
+    if (scroller) scroller.scrollTop = 0;
+  }
+
+  /** The first page of the tab has nothing behind it. */
+  get hasBack(): boolean {
+    if (this.trail.length > 1 || !this.friends.on) return true;
+    return this.allowed({ screen: "home" }).screen === "home";
+  }
+
   /** What said "Today" no longer is. */
   dayChanged(): void {
     this.screen?.update();
@@ -82,7 +111,13 @@ export class FriendsTab extends DomsTab implements FriendsPage {
       mountSafely(this, () => pageExtra(host, this));
     }
     this.body = root.createDiv({ cls: "doms-friends" });
-    this.friends.showsNews(this, this.body, () => NEWS_AGE.page);
+    // A phone put away on this page may never come back to it, and what was on screen
+    // would be new again the next time.
+    this.registerDomEvent(document, "visibilitychange", () => {
+      if (document.visibilityState !== "hidden") return;
+      this.look();
+      this.haveSeen();
+    });
     this.register(
       client.subscribe(() => {
         const here = last(this.trail)?.route;
@@ -102,6 +137,8 @@ export class FriendsTab extends DomsTab implements FriendsPage {
 
   /** Whatever goes wrong in here on the way out, the next tab still opens. */
   override unload(): void {
+    // Before anything is taken away. Afterwards nothing can be seen any more.
+    this.look();
     try {
       super.unload();
     } catch (fault) {
@@ -110,12 +147,33 @@ export class FriendsTab extends DomsTab implements FriendsPage {
   }
 
   override onunload(): void {
-    // Seen when you leave, not when you arrive, so the dots are there to read.
-    // Not when the plugin itself is going: the client has been stopped by then.
-    if (this.sawFeed && this.plugin.friends) void this.friends.client.markSeen();
+    this.haveSeen();
     this.screen = null;
     this.body = null;
     super.onunload();
+  }
+
+  /**
+   * Seen when you leave, not when you arrive, so the dots are there to read. Not when
+   * the plugin itself is going: the client has been stopped by then.
+   */
+  private haveSeen(): void {
+    if (this.read.size === 0 || !this.plugin.friends) return;
+    void this.friends.client.markSeen([...this.read.values()]);
+    this.read.clear();
+  }
+
+  drew(el: HTMLElement | null, post: FeedPost): () => void {
+    if (el) this.drawn.set(el, post);
+    return () => {
+      if (el) this.drawn.delete(el);
+    };
+  }
+
+  look(): void {
+    for (const [el, post] of this.drawn) {
+      if (el.isShown()) this.read.set(post.id, post);
+    }
   }
 
   // --- getting around -------------------------------------------------------
@@ -162,13 +220,16 @@ export class FriendsTab extends DomsTab implements FriendsPage {
         : { screen: "welcome" };
     }
     const { account, problem } = this.friends.client.snapshot();
-    if (problem?.code === "keys_missing") return { screen: "welcome", isKnown: true };
+    // Whoever sent them here is not forgotten on the way in.
+    const invite =
+      route.screen === "add" && route.text !== undefined ? { invite: route.text } : {};
+    if (problem?.code === "keys_missing") return { screen: "welcome", isKnown: true, ...invite };
     switch (account) {
       // On, and nothing here to go with it: the setting came from another device.
       case "none":
-        return { screen: "welcome", isKnown: true };
+        return { screen: "welcome", isKnown: true, ...invite };
       case "restored":
-        return route.screen === "review" ? route : { screen: "review" };
+        return route.screen === "review" ? route : { screen: "review", ...invite };
       case "unknown":
       case "ready":
         return route;
@@ -182,6 +243,7 @@ export class FriendsTab extends DomsTab implements FriendsPage {
     const first = this.trail.length === 0 && this.screen === null;
     this.trail.push({ route, scroll });
     this.taps.settle();
+    this.look();
     if (this.screen) this.removeChild(this.screen);
     this.screen = null;
     body.empty();
@@ -193,7 +255,6 @@ export class FriendsTab extends DomsTab implements FriendsPage {
       this.friends.client.note(`screen ${route.screen}`, fault);
       this.showCrash(body, route);
     }
-    if (route.screen === "home") this.sawFeed = true;
     const { scroller } = this;
     if (scroller) scroller.scrollTop = scroll;
     // The button that was pressed is gone, and focus with it. The heading takes
@@ -223,7 +284,7 @@ export class FriendsTab extends DomsTab implements FriendsPage {
       case "sign-out":
         return new SignOutScreen(this, host);
       case "review":
-        return new ReviewScreen(this, host, route.wasOff === true);
+        return new ReviewScreen(this, host, route);
       case "add":
         return new AddScreen(this, host, route.text ?? "");
       case "requests":

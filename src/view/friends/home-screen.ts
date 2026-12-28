@@ -8,7 +8,7 @@ import { feedCard } from "./feed-card";
 import { IdCard } from "./id-card";
 import { Screen, type FriendsPage, type Route } from "./page";
 import { avatar, button, comboButton, Problem, ProblemSlot, screenTitle } from "./parts";
-import { friendList, howToTell } from "./friend-screens";
+import { friendList } from "./friend-screens";
 import { unreadableText } from "./people-screens";
 
 const SLOW_AFTER_MS = 4_000;
@@ -59,23 +59,14 @@ export class HomeScreen extends Screen {
       }, CLOCK_MS),
     );
     this.update();
-    // Opening the page always asks. Back from a post it only does when it is time,
-    // or reading five posts would ask five times. What went wrong is asked again.
-    const { friends } = this.page;
-    if (!this.isBack || this.route.failed === true || friends.isOld()) void this.fetchNews();
+    // Back from a post it takes longer than from another tab, or reading five posts
+    // would ask five times. What went wrong is asked again.
+    if (this.route.failed === true || this.page.friends.isDue(this.isBack)) void this.fetchNews();
   }
 
   private renderHeader(root: HTMLElement): void {
     const { taps } = this.page;
     const header = root.createDiv({ cls: "doms-sheet-header" });
-    const back = iconButton(header, {
-      icon: "back",
-      label: "Back to Stats",
-      cls: "doms-sheet-back",
-    });
-    taps.on(this, back, () => {
-      this.page.leave();
-    });
     this.updatedEl = screenTitle(header, "");
     this.updatedEl.addClass("doms-friends-updated");
     this.updatedEl.setAttribute("role", "status");
@@ -285,7 +276,7 @@ export class HomeScreen extends Screen {
       if (friend.lookalike) {
         words.createDiv({
           cls: "doms-friends-text",
-          text: `That looks like somebody else you know. ${howToTell(friend.check)}`,
+          text: "That looks like somebody else you know.",
         });
       }
       const seen = button(row, "OK");
@@ -348,6 +339,7 @@ export class HomeScreen extends Screen {
       option.type = "button";
       options.set(id, option);
       this.page.taps.on(owner, option, () => {
+        this.page.look();
         show(id);
       });
     }

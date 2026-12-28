@@ -14,7 +14,6 @@ import {
   type FriendsSnapshot,
   type NewAccount,
   type Outcome,
-  type Person,
   type Result,
   type ShareInput,
   type Sharing,
@@ -46,13 +45,6 @@ function withSharing(value: unknown): Sharing {
   return { workouts: workouts === true, weights: weights === true };
 }
 
-/** Digits to compare are no use unless they are digits. */
-function withCheck<T extends Person>(person: T): T {
-  return /^\d{5}$/.test(String(fieldsOf(person).check))
-    ? person
-    : { ...person, check: "" };
-}
-
 /** Is everything there that the screens are about to draw? */
 function canDraw(friend: Friend): boolean {
   const { name, stats, rename } = fieldsOf(friend);
@@ -70,13 +62,12 @@ function canDraw(friend: Friend): boolean {
 function contain(friend: Friend): Friend[] {
   const { id, name } = fieldsOf(friend);
   if (typeof id !== "string") return [];
-  if (canDraw(friend)) return [withCheck(friend)];
+  if (canDraw(friend)) return [friend];
   return [
     {
       id,
       name: typeof name === "string" ? name : "",
       picture: null,
-      check: "",
       stats: null,
       rename: null,
       lookalike: false,
@@ -127,13 +118,11 @@ export function onlyPeopleYouKnow(snapshot: FriendsSnapshot): FriendsSnapshot {
     .filter((request) => {
       const { id, name } = fieldsOf(request);
       return isText(id) && isText(name);
-    })
-    .map(withCheck);
+    });
   return {
     ...snapshot,
     pending: { ...EMPTY_SNAPSHOT.pending, ...fieldsOf(snapshot.pending) },
     sharing: withSharing(snapshot.sharing),
-    me: snapshot.me && withCheck(snapshot.me),
     friends,
     incoming,
     unreadableRequests:
@@ -264,8 +253,8 @@ export class GuardedClient implements FriendsClient {
   stop(): Outcome {
     return this.ask("stop", () => this.inner.stop());
   }
-  markSeen(): Outcome {
-    return this.ask("markSeen", () => this.inner.markSeen());
+  markSeen(posts: readonly FeedPost[]): Outcome {
+    return this.ask("markSeen", () => this.inner.markSeen(posts));
   }
   checkDevice(): Outcome {
     return this.ask("checkDevice", () => this.inner.checkDevice());
@@ -273,8 +262,8 @@ export class GuardedClient implements FriendsClient {
   start(): Outcome {
     return this.ask("start", () => this.inner.start());
   }
-  refresh(): Outcome {
-    return this.ask("refresh", () => this.inner.refresh());
+  refresh(byItself = false): Outcome {
+    return this.ask("refresh", () => this.inner.refresh(byItself));
   }
   signUp(account: NewAccount): Outcome {
     return this.ask("signUp", () => this.inner.signUp(account));
@@ -296,6 +285,9 @@ export class GuardedClient implements FriendsClient {
   }
   keyMark(): string | null {
     return this.quietly("keyMark", () => this.inner.keyMark(), null);
+  }
+  goneMark(): string | null {
+    return this.quietly("goneMark", () => this.inner.goneMark(), null);
   }
   learnKey(mark: string | null): void {
     // If it can't, nothing here knows the key, and the note says so.
@@ -338,12 +330,6 @@ export class GuardedClient implements FriendsClient {
   }
   setSharing(change: Partial<Sharing>): Outcome {
     return this.ask("setSharing", () => this.inner.setSharing(change));
-  }
-
-  async safetyNumber(id: FriendId): Promise<Result<string>> {
-    const result = await this.ask("safetyNumber", () => this.inner.safetyNumber(id));
-    // Half a number would look like the wrong one, and that would be an accusation.
-    return result.ok && !/^\d{30}$/.test(result.value) ? UNEXPECTED : result;
   }
   seeRename(id: FriendId): Outcome {
     return this.ask("seeRename", () => this.inner.seeRename(id));

@@ -80,12 +80,10 @@ export function avatar(
 export function personName(
   parent: HTMLElement,
   person: Pick<Person, "name">,
-  tag: string | undefined,
   cls = "",
 ): void {
   const line = parent.createSpan({ cls: `doms-person-name ${cls}`.trim() });
   setFriendText(line.createSpan({ cls: "doms-person-text" }), displayName(person.name));
-  if (tag !== undefined) line.createSpan({ cls: "doms-person-tag", text: tag });
 }
 
 /** Ours as they are, theirs each in a place of its own. See Phrase. */
@@ -119,14 +117,16 @@ export function screenHeader(
   title: string,
 ): HTMLElement {
   const header = root.createDiv({ cls: "doms-sheet-header" });
-  const back = iconButton(header, {
-    icon: "back",
-    label: "Back",
-    cls: "doms-sheet-back",
-  });
-  page.taps.on(owner, back, () => {
-    page.back();
-  });
+  if (page.hasBack) {
+    const back = iconButton(header, {
+      icon: "back",
+      label: "Back",
+      cls: "doms-sheet-back",
+    });
+    page.taps.on(owner, back, () => {
+      page.back();
+    });
+  }
   screenTitle(header, title);
   return header;
 }

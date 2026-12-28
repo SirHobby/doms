@@ -1,6 +1,5 @@
 import type { Component } from "obsidian";
 import type { FeedPost, FriendsSnapshot, Person } from "../../friends/client";
-import { nameTags } from "../../friends/feed";
 import type { FriendsPage } from "./page";
 import { mountSafely } from "./parts";
 import { PostCard } from "./post-card";
@@ -36,7 +35,6 @@ export function feedCard(
     new PostCard(host, {
       post: shown,
       author,
-      tag: nameTags(people).get(author.id),
       me,
       now: Date.now(),
       taps: page.taps,
@@ -64,4 +62,5 @@ export function feedCard(
       card({ ...post, body: { kind: "unreadable" }, reactions: [], replies: [] }),
     );
   });
+  owner.register(page.drew(host.querySelector<HTMLElement>(":scope > :last-child"), post));
 }

@@ -14,7 +14,6 @@ import { civilDate, dayLabel } from "../../friends/feed";
 import { displayName, readMessage } from "../../friends/safe-text";
 import { renderIcon } from "../../ui/icon";
 import { Ask } from "./ask";
-import { numberRow } from "./friend-screens";
 import { IdCard } from "./id-card";
 import { Screen, type FriendsPage } from "./page";
 import {
@@ -91,13 +90,8 @@ export class MeScreen extends Screen {
     if (!this.editing) {
       const head = root.createDiv({ cls: "doms-profile" });
       avatar(owner, head, me, "doms-avatar-large");
-      personName(head, me, undefined, "doms-profile-name");
+      personName(head, me, "doms-profile-name");
       owner.addChild(new IdCard(root, this.page.taps, me.id));
-      numberRow(owner, root, this.page, {
-        id: me.id,
-        label: "My number",
-        means: "If your friend sees the same number on your page, it's really you.",
-      });
       renderDevices(root, devices);
       return;
     }

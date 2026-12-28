@@ -22,7 +22,7 @@ Forgot yesterday? Every logging screen carries a date, so you can put the sessio
 
 **Ideas**: a browsable exercise library across 20 categories, with technique videos. Sorted by body region, the same way as Rehab, and collapsed by default, so it opens as a short list rather than a wall of tabs.
 
-**Rehab**: physio-style strengthening for the small stabilising muscles that heavy lifts under-train. Rotator cuff, shoulder blades, hips, adductors, knees, shins, ankles, feet, wrists and more.
+**Rehab**: physio-style strengthening for the small stabilising muscles that heavy lifts under-train. Rotator cuff, shoulder blades, hips, adductors, knees, shins, ankles, feet, wrists and more. With [Friends](#friends) on, Rehab is a section at the bottom of Ideas, and Friends gets the tab.
 
 ---
 
@@ -116,11 +116,11 @@ Train alongside up to 15 people you know. Turn it on under **Settings → D.O.M.
 - **You choose per workout.** A "Share with friends" switch sits above the button that logs it. Your streak and number of workouts go to your friends either way, for as long as Friends is on.
 - **Your recovery key is saved for you,** in the note `Friends recovery key.md` in your D.O.M.S folder. It brings your friends back on a new phone and adds another device, and you can copy it in the settings. Whoever can open your vault can read it and use your account, also when the vault is synced, shared or published, or on a lost phone that isn't locked. If you'd rather not have that, save the key somewhere else and delete the note. If a key gets into the wrong hands, choose **Delete everything** and start a new account.
 
-There are no notifications. Open Friends on the **Stats** tab to see what's new.
+There are no notifications. The number on the **Friends** tab says how much is new: posts, replies and reactions to yours, and friend requests. The card on **Stats** says the same in words.
 
 ### What Friends connects to
 
-- **Network use.** Until you turn Friends on, the plugin makes no network requests. The first one goes out when you create your ID or bring back an account you already had. From then on it connects to one address, `api.doms.fans`, a server run by SirHobby, who makes this plugin. The server passes requests and posts between you and your friends. What you share is encrypted on your device before it is sent, by code in this repository, so the server can't read your posts. It does see your IP address, which accounts are friends, when something is sent, and whether it is a post, a reply or a reaction.
+- **Network use.** Until you turn Friends on, the plugin makes no network requests. The first one goes out when you create your ID or bring back an account you already had. While Friends is on, it asks for news when you open D.O.M.S, by itself at most every 15 minutes and 16 times a day, all your devices together. It also connects when you open Friends, do something in it or share a workout, and when something is still waiting to be sent. It connects to one address, `api.doms.fans`, a server run by SirHobby, who makes this plugin. The server passes requests and posts between you and your friends. What you share is encrypted on your device before it is sent, by code in this repository, so the server can't read your posts. It does see your IP address, which accounts are friends, when something is sent, and whether it is a post, a reply or a reaction.
 - **An account.** Friends needs one, and nothing else in the plugin does. It is free, and made without an email address, phone number or password.
 - **Daily totals (server-side telemetry).** The server counts how many accounts there are and how many were active, how many calls it answered, how many failed, and how much of the free plan is used. When at least five people are behind a number, it also keeps how many of them did each kind of thing and how often, how often a limit was reached, how many joined or left, how many friends they have, how much space they use, how many have a picture, the busy hours, how fast the answers were, and the version they use. Nothing in it says who. The plugin itself sends no usage data.
 - **On your device.** Your device's keys and your copy of the feed are kept in Obsidian's own storage. Your recovery key is a note in your vault, and goes wherever your vault goes. The plugin's settings hold a fingerprint of the key, to tell your note from one somebody else put there. It can't be turned back into the key. A program or plugin that can read all these files can copy your keys.
@@ -184,9 +184,9 @@ There's also a **Quick log a session** command, which you can add to the Obsidia
 
 ## Appearance
 
-D.O.M.S inherits your theme by default. There's an accent picker with six presets if you want it, plus block-letter titles you can switch off or resize.
+D.O.M.S looks like your Obsidian theme by default. Under **Theme** in the plugin's settings there are five themes of its own, **Neon**, **8-bit**, **Arcade**, **Iron** and **Cold plunge**, each with a dark and a light version that follows Obsidian's mode. Or pick just a color: there are six. Popups, the date picker and the widgets wear your choice too. The block-letter titles can be switched off or resized.
 
-Everything is scoped to the plugin, so a preset can never leak into the rest of your vault. To style it yourself, target:
+Everything is scoped to the plugin, so a theme can never leak into the rest of your vault. To style it yourself, target:
 
 ```css
 .doms-view { --doms-accent: #yourcolour; }
@@ -221,7 +221,7 @@ The Ideas and Rehab content is seeded into your vault as markdown notes you own.
 
 Videos link out to their creators on YouTube. Nothing is embedded or reproduced; every link is attributed on the card.
 
-The Rehab tab is general information, not a substitute for a clinician's guidance. If something is getting worse, get it looked at.
+Rehab is general information, not a substitute for a clinician's guidance. If something is getting worse, get it looked at.
 
 ---
 

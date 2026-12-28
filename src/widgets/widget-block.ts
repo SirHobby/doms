@@ -1,6 +1,7 @@
 import { debounce, MarkdownRenderChild, TAbstractFile } from "obsidian";
 import { logFolder } from "../data/paths";
 import type DomsPlugin from "../main";
+import { followTheme } from "../ui/theme";
 
 /**
  * Base for a widget embedded in a note.
@@ -32,7 +33,7 @@ export abstract class DomsWidgetBlock extends MarkdownRenderChild {
 
   onload(): void {
     this.containerEl.addClass("doms-widget");
-    this.applyAccent();
+    this.register(followTheme(this.containerEl));
     this.paint();
 
     if (!this.watchesVault) return;
@@ -51,13 +52,6 @@ export abstract class DomsWidgetBlock extends MarkdownRenderChild {
     this.registerEvent(vault.on("rename", onChange));
     // Frontmatter is read through the cache, which settles after the write.
     this.registerEvent(metadataCache.on("changed", onChange));
-  }
-
-  /** "Inherit" is the absence of the attribute, exactly as in the view. */
-  private applyAccent(): void {
-    const { accent } = this.plugin.settings;
-    if (accent === "inherit") this.containerEl.removeAttribute("data-doms-theme");
-    else this.containerEl.setAttribute("data-doms-theme", accent);
   }
 
   private isLogFile(file: TAbstractFile): boolean {

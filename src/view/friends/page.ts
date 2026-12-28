@@ -1,7 +1,7 @@
 /** What a Friends screen can ask of the page it is on. */
 import { Component } from "obsidian";
 import type { ErrorAction } from "../../friends/error-copy";
-import type { FriendId, FriendsError } from "../../friends/client";
+import type { FeedPost, FriendId, FriendsError } from "../../friends/client";
 import type { Friends } from "../../friends/friends";
 import type { FoundKey } from "../../friends/friends";
 import type DomsPlugin from "../../main";
@@ -32,7 +32,7 @@ export type Route =
   /** With a key that was found and is from here, it starts by itself. */
   | { screen: "restore"; found?: FoundKey; invite?: string }
   /** The friends that came back with an account, before it is used. */
-  | { screen: "review"; wasOff?: boolean }
+  | { screen: "review"; wasOff?: boolean; invite?: string }
   | { screen: "add"; text?: string }
   | { screen: "requests" }
   | { screen: "friend"; id: FriendId }
@@ -44,6 +44,15 @@ export type Route =
 
 export interface FriendsPage {
   readonly plugin: DomsPlugin;
+  /** Whether there is anywhere to go back to. */
+  readonly hasBack: boolean;
+  /**
+   * `el` shows this post. It is read once somebody has been where it can be seen. Gives
+   * back what to call when it is taken away.
+   */
+  drew(el: HTMLElement | null, post: FeedPost): () => void;
+  /** Before something on the page gives way to something else: what can be seen now is read. */
+  look(): void;
   readonly friends: Friends;
   readonly taps: Taps;
   /** Opens a screen. Back returns to the one before it. */

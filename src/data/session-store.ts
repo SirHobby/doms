@@ -184,7 +184,10 @@ export class SessionStore {
     const weekKey = weekKeyFor(date, this.config().weekStart);
 
     const path = await this.freePath(dateIso);
-    const body = input.note?.trim() ? `${input.note.trim()}\n` : "";
+    const words = input.note?.trim() ? `${input.note.trim()}\n` : "";
+    // Words that start with a line of dashes would be read as the properties of the note
+    // and lost to ours, or refused. With a block of its own in front they are only words.
+    const body = words.startsWith("---") ? `---\n---\n${words}` : words;
     const file = await this.app.vault.create(path, body).catch(async (error: unknown) => {
       await this.takeBack(path, body);
       throw error;
@@ -248,8 +251,7 @@ export class SessionStore {
       liftUnit: weightUnit,
       minutes,
     };
-    // A text that starts with a block of properties of its own loses that to ours.
-    this.notes.set(record, body.slice(getFrontMatterInfo(body).contentStart).trim());
+    this.notes.set(record, words.trim());
     return record;
   }
 

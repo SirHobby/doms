@@ -4,6 +4,7 @@ import { loadQuoteBank } from "../data/quote-store";
 import type DomsPlugin from "../main";
 import { addQuoteShare } from "../view/friends/outside";
 import { renderQuoteIcon } from "./quote-icon";
+import { wearTheme } from "./theme";
 
 /**
  * "Need motivation?" — an icon in a badge that breaks out of the top of the
@@ -31,6 +32,7 @@ export class MotivationModal extends Modal {
   onOpen(): void {
     const { contentEl, modalEl } = this;
     modalEl.addClass("doms-view");
+    wearTheme(modalEl);
     modalEl.addClass("doms-motivation");
 
     // Sits half outside the dialog, so it is a sibling of the body rather than
